@@ -99,6 +99,12 @@ pip install -r requirements.txt
 
 # 2. 运行第 1 棒交棒验证（检查配置、XML、参数量对齐、1000步稳定性及推块任务可解性）
 python scripts/verify_stage1.py
+
+# 3. 运行第 2 棒交棒验证（PPO 网络容量、批量环境一致性、Group A 3 个种子的 .npz 与闭环成功率）
+python scripts/verify_stage2.py
+
+# 4. 复现 Group A 训练（云端 H100 将 --device cpu 换成 --device cuda）
+python -m train.train_ppo --device cpu
 ```
 
 ### 标准 GitHub 一键交棒命令（自动同步更新全组看板！）

@@ -1,0 +1,32 @@
+{
+  "group": "group_A",
+  "seed": 2,
+  "use_history": false,
+  "use_randomization": false,
+  "num_envs": 2048,
+  "total_env_steps": 20029440,
+  "updates": 489,
+  "unroll_length": 20,
+  "batch_size": 1280,
+  "num_minibatches": 32,
+  "update_epochs": 4,
+  "learning_rate": 0.0003,
+  "gamma": 0.99,
+  "gae_lambda": 0.95,
+  "clip_epsilon": 0.2,
+  "entropy_coef": 0.002,
+  "device": "cpu",
+  "bc_warm_start": {},
+  "policy_params": 68610,
+  "checkpoint": "checkpoints/group_A/seed_2.npz",
+  "training_episodes": 198656,
+  "final_running_success_rate": 0.2029588836984536,
+  "deterministic_eval": {
+    "episodes": 100,
+    "success_rate": 0.4,
+    "mean_final_error_cm": 8.86537148244679,
+    "median_final_error_cm": 8.363185077905655,
+    "mean_completion_time_sec": 3.4289999955892565
+  },
+  "wall_clock_sec": 275.1354212000151
+}

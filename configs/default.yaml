@@ -31,13 +31,13 @@ env:
   min_init_cube_target_dist: 0.08
 
 reward:
-  # Shared across Groups A, B, C, D (Baton #2 may refine coefficients before freezing Group A,
-  # provided all 4 groups use the exact same finalized weights)
-  reach_weight: 0.6              # Penalizes distance from pusher tip to cube
-  push_weight: 2.0               # Penalizes distance from cube to target region
-  progress_weight: 8.0           # Dense shaping on per-step reduction of cube-to-target distance
+  # Shared across Groups A, B, C, D. Baton #2 finalized these coefficients after
+  # Group A tuning; ALL FOUR groups MUST use exactly these values (see Report 2.2).
+  reach_weight: 4.0              # Penalizes distance from pusher tip to cube (stronger approach shaping)
+  push_weight: 3.0               # Penalizes distance from cube to target region
+  progress_weight: 20.0          # Dense shaping on per-step reduction of cube-to-target distance
   action_reg_weight: 0.01        # Smoothness penalty on ||a_t - a_{t-1}||^2
-  success_bonus: 5.0             # Bonus when ||cube_xy - target_xy|| <= target_radius
+  success_bonus: 10.0            # Bonus when ||cube_xy - target_xy|| <= target_radius
   terminate_on_success: false    # Keep episode running or hold in target; evaluation tracks first-hit time
 
 network:
@@ -50,6 +50,7 @@ network:
   current_mlp_hidden: [256, 256]
   history_mlp_hidden: [242, 242]
   activation: "tanh"
+  init_log_std: -0.7             # Squashed-Gaussian exploration std at PPO init (Baton #2 tuned)
 
 training:
   # Equal interaction budget across all 4 groups on cloud GPU
@@ -63,7 +64,7 @@ training:
   discount_gamma: 0.99
   gae_lambda: 0.95
   clip_epsilon: 0.2
-  entropy_coef: 0.005
+  entropy_coef: 0.002            # Lower entropy pressure for precise contact-rich pushing
 
 ablation_groups:
   group_A:

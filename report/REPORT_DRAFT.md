@@ -33,11 +33,13 @@ and export frozen actor parameters into a framework-agnostic `.npz` format for z
 
 ---
 
-### 2.2 PPO Baseline & Capacity-Matched Policy Networks
-> **[第 2 棒 — Zhiqi Zhang 在交棒前填写]**  
-> - 说明云端 H100 上的 PPO 超参数与并行环境配置（`num_envs = 2048`, `total_env_steps = 20M`）。  
-> - 记录容量匹配细节：`CurrentMLP` (`8 -> 256 -> 256 -> 2`, `68,610` 参数) vs. `HistoryMLP` (`40 -> 242 -> 242 -> 2`, `69,214` 参数，差异 `< 0.9%`)。  
-> - 汇报 Group A（3 个独立种子）在名义环境下的收敛表现与最终选用的奖励权重。
+### 2.2 PPO Baseline & Capacity-Matched Policy Networks *(Completed in Stage 2 — Zhiqi Zhang)*
+We train the nominal Group A reference with clipped Proximal Policy Optimization (PPO). The rollout collector (`train/vector_env.py`) is a batched NumPy replica of the frozen Stage 1 pushing environment; paired-trajectory checks showed a maximum observation difference of `0` and a maximum reward difference below `3e-8` over 30 steps, so dynamics, observation ordering, action bounds and reward are numerically consistent with `NeroPushBaseEnv`. Cloud runs use `num_envs = 2048`; each update consumes `unroll_length = 20` transitions per environment (`40,960` transitions) and optimizes over `num_minibatches = 32` minibatches of `1,280` samples for `update_epochs = 4`. We use Adam (`lr = 3e-4`), `γ = 0.99`, GAE `λ = 0.95`, clipping `ε = 0.2`, value coefficient `0.5`, entropy coefficient `0.002`, global gradient-norm clipping at `0.5`, and a squashed-Gaussian actor whose tanh-constrained mean is initialized with `log σ = -0.7`. All four groups share the same `20M` interaction-step budget and the reward coefficients finalized in this stage: `w_reach = 4.0`, `w_push = 3.0`, `w_progress = 20.0`, `w_action = 0.01`, `b_success = 10.0`. The approach/progress weights were raised relative to the initial draft because the contact-rich staging behavior (moving behind the cube before pushing) was rarely discovered within the fixed budget under the weaker shaping; the finalized weights are written to `configs/default.yaml` and must be inherited unchanged by Groups B/C/D.
+
+To isolate the effect of temporal context from model size, the two actors are capacity matched: `CurrentMLP` (`8 -> 256 -> 256 -> 2`, `68,610` trainable parameters) for Groups A/B and `HistoryMLP` (`40 -> 242 -> 242 -> 2`, `69,214` parameters) for Groups C/D, a relative gap of only `0.88%`. Both use tanh hidden activations and a tanh output mean, so the deterministic policy exports losslessly to the framework-agnostic `.npz` format (`env.interface_spec.save_policy_npz`) and is executed by the zero-dependency `FrozenMLPPolicy` in Stages 4–5.
+
+Group A was trained for three independent seeds (`0, 1, 2`), each receiving the full `20M` interaction steps (`20,029,440` executed steps per seed because updates are rounded up to whole rollouts). Training was reproduced locally on CPU with the exact configuration used for cloud H100 runs (`python -m train.train_ppo --device cuda` on the cloud). Each frozen actor contains `68,610` parameters and was exported to `checkpoints/group_A/seed_{0,1,2}.npz`, with per-update curves in `checkpoints/group_A/seed_*_history.json` and `group_A_training_curves.png`. Closed-loop deterministic evaluation over 100 episodes per seed gave success rates of `75% / 56% / 40%` (mean `57%`) and mean final position errors of `4.56 / 7.17 / 8.87 cm` (mean `6.87 cm`); an independent verification seed gave `64% / 54% / 42%` (mean `53.3%`). The seed-to-seed spread is retained as the statistical unit for the later A/B/C/D comparison rather than hiding it behind a single aggregate number.
+
 
 ---
 
