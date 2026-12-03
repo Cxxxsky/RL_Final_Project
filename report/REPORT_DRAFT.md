@@ -43,11 +43,40 @@ Group A was trained for three independent seeds (`0, 1, 2`), each receiving the 
 
 ---
 
-### 2.3 Observation History, Delay Queues & Training-Time Randomization
-> **[第 3 棒 — Zhanhong Lin 在交棒前填写]**  
-> - 说明 `ObservationDelayWrapper`（环形缓冲区）与 `ActionQueueWrapper`（FIFO 队列）如何模拟传感器与执行器延迟。  
-> - 列出训练期随机化采样范围（延迟 `0–3` 步、感知高斯噪声 $\sigma = 3\text{ mm}$、摩擦缩放 `[0.65, 1.35]`、质量缩放 `[0.70, 1.30]`）以及 `K=5` 短历史堆叠方式。  
-> - 汇总 Group B、C、D 各 3 个独立随机种子在 H100 上的训练耗时与训练期学习曲线特征。
+### 2.3 Observation History, Delay Queues & Training-Time Randomization *(Completed in Stage 3 — Zhanhong Lin)*
+`wrappers/core.py` composes sensor and actuator ring buffers, consistent cube-position sensing error, episode-level dynamics randomization and an optional observation history around the frozen Stage 2 `VectorNeroPushEnv`. At 20 Hz, Groups B/D independently sample observation and action delays uniformly from integers 0–3 (0–150 ms), table-friction scale uniformly from [0.65, 1.35], and cube-mass scale uniformly from [0.70, 1.30] at each environment's reset. These episode parameters affect the actual contact impulse and Coulomb-friction dynamics. Every sensor frame receives an independent Gaussian cube-position error with standard deviation 0.003 m **per coordinate**; the same Cartesian error is added to cube-minus-EE and subtracted from target-minus-cube. Training has no fixed sensing bias. Success and task rewards use true simulator coordinates.
+
+The actuator queue executes the command issued `d_act` steps earlier and starts with zeros; zero delay executes the current command. The sensor queue returns positions from `d_obs` steps earlier and starts with copies of the first frame. The previous issued command remains locally available in observation entries 6–7, and the shared smoothness penalty uses consecutive issued commands. Groups C/D concatenate the latest K=5 delivered frames, oldest to newest, into 40 float32 values; the initial delivered frame is repeated five times. Each terminated lane resets its physical state, sampled parameters, queues and history independently, while terminal success/error/time metrics are retained. Earlier returned observations remain unchanged across future steps and resets.
+
+`wrappers/train_ablation.py` reuses Stage 2 networks and GAE, preserves the PPO update equations, optimizer, rollout/minibatch/epoch sizes, frozen reward coefficients and exploration settings, and introduces no BC warm start. All nine B/C/D policies completed 489 updates and 20,029,440 actual environment steps each (180,264,960 total), using whole-rollout rounding of the 20M budget exactly as in Group A. Actor capacities are 68,610 parameters for B and 69,214 for C/D. Capacity matching refers to actors; each critic retains two 256-unit hidden layers and receives its group's 8- or 40-dimensional observation. Deterministic evaluation and NPZ export follow the inherited Stage 2 `actor.forward(obs)` convention; stochastic training follows the shared squashed sampling path.
+
+The runs executed locally on **NVIDIA GeForce RTX 5060**, with the **batched NumPy simulator and PyTorch CUDA PPO**, using three parallel group processes and sequential seeds within each group. This was not an H100 or MJX run. Recorded versions are Python 3.9.25, PyTorch 2.7.1+cu128, NumPy 1.26.4, and PyYAML 6.0.3; mixed precision was disabled and the original PyTorch precision defaults were retained. Source, configuration and final-policy digests are recorded in every per-seed summary. Pure training time is the last history entry's `elapsed_sec`; summary `wall_clock_sec` also includes export and the two evaluations, so it is not a direct speed comparison with Group A's single-evaluation timing.
+
+The following handoff diagnostics use 100 deterministic episodes per seed on the nominal task and separately on the group's training distribution. Training-distribution metrics for B/D include their sampled perturbations; C's training distribution is nominal. They are not the Stage 4 held-out test results.
+
+| Group | Seed | Nominal success | Training-distribution success | Nominal final error (cm) | Pure training (s) | Total run (s) |
+| --- | --- | --- | --- | --- | --- | --- |
+| B | 0 | 21% | 24% | 9.87 | 292.8 | 293.6 |
+| B | 1 | 13% | 26% | 10.68 | 293.3 | 294.1 |
+| B | 2 | 18% | 21% | 10.37 | 289.4 | 289.9 |
+| C | 0 | 28% | 28% | 7.63 | 282.8 | 283.7 |
+| C | 1 | 64% | 64% | 6.37 | 284.9 | 285.6 |
+| C | 2 | 76% | 76% | 3.61 | 284.0 | 284.7 |
+| D | 0 | 32% | 58% | 9.43 | 285.2 | 286.2 |
+| D | 1 | 27% | 26% | 8.39 | 282.7 | 283.5 |
+| D | 2 | 63% | 53% | 6.23 | 283.9 | 284.7 |
+
+Per-update learning curves and individual seed variability are retained in the group artifacts:
+
+Averaged equally across the three seeds, the first versus last 50 updates show the following training-distribution trends: B: -0.81 to 1.00 mean step reward, 27.3% final-window rollout success; C: -0.76 to 3.42 mean step reward, 55.7% final-window rollout success; D: -0.80 to 2.22 mean step reward, 47.7% final-window rollout success. Final-window success weights the completed episodes within each seed before averaging seeds. These learning curves retain every run and do not imply an improvement on unseen perturbations.
+
+![Group B training curves](../checkpoints/group_B/group_B_training_curves.png)
+
+![Group C training curves](../checkpoints/group_C/group_C_training_curves.png)
+
+![Group D training curves](../checkpoints/group_D/group_D_training_curves.png)
+
+The full four-condition robustness comparison and statistical interpretation are reserved for Stage 4. `VectorNeroWrapper(condition=...)` accepts all four frozen held-out condition names, including the unseen four-step sensor delay, without changing the saved training policies.
 
 ---
 

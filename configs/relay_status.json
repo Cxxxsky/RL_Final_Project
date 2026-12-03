@@ -1,8 +1,8 @@
 {
   "project_name": "Robust Reinforcement Learning for Nero Manipulation",
   "repo_url": "https://github.com/Cxxxsky/RL_Final_Project",
-  "last_updated": "2026-12-03 23:07 (UTC+8)",
-  "current_stage": 3,
+  "last_updated": "2026-12-04 01:21 (UTC+8)",
+  "current_stage": 4,
   "stages": [
     {
       "stage": 1,
@@ -45,9 +45,9 @@
       "owned_dirs": "wrappers/, checkpoints/group_{B,C,D}/",
       "verify_script": "scripts/verify_stage3.py",
       "report_section": "Section 2.3 (History Stacking & Delay Randomization)",
-      "status": "in_progress",
-      "updated_at": "2026-12-03 23:07",
-      "note": "待第 2 棒完成后接力：实现延迟/噪声/历史 Wrapper 并训练 Group B/C/D 共 9 个模型。"
+      "status": "completed",
+      "updated_at": "2026-12-04 01:21",
+      "note": "Zhanhong Lin完成延迟/噪声/域随机化与K5历史包装；B/C/D共9个模型各20,029,440步；RTX5060本地CUDA训练；verify_stage3通过，报告2.3与复现记录已补齐。"
     },
     {
       "stage": 4,
@@ -60,8 +60,8 @@
       "owned_dirs": "eval/, report/figures/, deploy/perception_inference.py",
       "verify_script": "scripts/verify_stage4.py",
       "report_section": "Section 3 (Simulation Evaluation & Failure Analysis)",
-      "status": "pending",
-      "updated_at": "-",
+      "status": "in_progress",
+      "updated_at": "2026-12-04 01:21",
       "note": "待第 3 棒完成后接力：跑完四类未见扰动测试集出图，并在 RTX 4090 封装相机定位与本地推理。"
     },
     {

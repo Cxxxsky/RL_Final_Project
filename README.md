@@ -6,18 +6,18 @@
 
 <!-- RELAY_STATUS_START -->
 
-### 📡 实时接龙进度看板（进度：`████░░░░░░░░` 2/6 · 33%｜最近更新：`2026-12-03 23:07 (UTC+8)`）
+### 📡 实时接龙进度看板（进度：`██████░░░░░░` 3/6 · 50%｜最近更新：`2026-12-04 01:21 (UTC+8)`）
 
-> 🔥 **当前持棒：第 3 棒 · Zhanhong Lin (`260010153`)** — 观测历史栈、延迟队列与域随机化消融训练  
-> 📂 专属目录：`wrappers/, checkpoints/group_{B,C,D}/` ｜ ⏰ 建议窗口：周五 22:30 – 周六 13:30  
-> 💻 **完成后一键交棒**：`python scripts/handoff.py --stage 3 --note "填写你的完成备注" --push`
+> 🔥 **当前持棒：第 4 棒 · Xinzhe Du (`260010166`)** — 四维未见扰动评测、统计出图与本地 4090 感知推理封装  
+> 📂 专属目录：`eval/, report/figures/, deploy/perception_inference.py` ｜ ⏰ 建议窗口：周六 13:30 – 周日 08:30  
+> 💻 **完成后一键交棒**：`python scripts/handoff.py --stage 4 --note "填写你的完成备注" --push`
 
 | 阶段 | 负责人 | 状态 | Git Tag | 更新时间 | 交棒备注 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **第 1 棒** | Yuxuan Yang | ✅ 已完成 | `stage-1-env-ready` | `2026-12-03 22:05` | 完成全局配置、8维/2维冻结接口、MuJoCo/MJX双后端推块环境与报告2.1节，verify_stage1全项通过。 |
 | **第 2 棒** | Zhiqi Zhang | ✅ 已完成 | `stage-2-ppo-ready` | `2026-12-03 23:07` | Group A 3 seeds × 20M steps 全部完成；PPO 管线+容量对齐网络+verify_stage2 6/6 通过；奖励权重已冻结并写入 configs/default.yaml，B/C/D 必须沿用；导出 checkpoints/group_A/seed_0-2.npz 与训练曲线，确定性成功率 75/56/40%（均值57%）；报告2.2已填；详见 train/README.md 与 checkpoints/group_A/README.md。 |
-| **第 3 棒** | Zhanhong Lin | 🏃 进行中 (当前持棒) | `stage-3-ablation-ready` | `2026-12-03 23:07` | 待第 2 棒完成后接力：实现延迟/噪声/历史 Wrapper 并训练 Group B/C/D 共 9 个模型。 |
-| **第 4 棒** | Xinzhe Du | ⏳ 待接力 | `stage-4-eval-4090-ready` | `-` | 待第 3 棒完成后接力：跑完四类未见扰动测试集出图，并在 RTX 4090 封装相机定位与本地推理。 |
+| **第 3 棒** | Zhanhong Lin | ✅ 已完成 | `stage-3-ablation-ready` | `2026-12-04 01:21` | Zhanhong Lin完成延迟/噪声/域随机化与K5历史包装；B/C/D共9个模型各20,029,440步；RTX5060本地CUDA训练；verify_stage3通过，报告2.3与复现记录已补齐。 |
+| **第 4 棒** | Xinzhe Du | 🏃 进行中 (当前持棒) | `stage-4-eval-4090-ready` | `2026-12-04 01:21` | 待第 3 棒完成后接力：跑完四类未见扰动测试集出图，并在 RTX 4090 封装相机定位与本地推理。 |
 | **第 5 棒** | Shuguo Hu | ⏳ 待接力 | `stage-5-hardware-ready` | `-` | 待第 4 棒完成后接力：连接 Nero 机械臂完成 pyAgxArm 控制回路、延迟测量与四组重复真机测试。 |
 | **终棒统合** | Yuxuan Yang | ⏳ 待接力 | `v1.0-final-submission` | `-` | 待第 5 棒完成后收官：整合全文报告、图表与展示文稿并完成课程提交。 |
 
@@ -105,6 +105,16 @@ python scripts/verify_stage2.py
 
 # 4. 复现 Group A 训练（云端 H100 将 --device cpu 换成 --device cuda）
 python -m train.train_ppo --device cpu
+```
+
+### 第 3 棒训练与验证
+
+第 3 棒已补齐非侵入式包装层与 B/C/D 九个完整预算模型。复现及接口细节见 [`wrappers/README.md`](wrappers/README.md)，各组完整训练记录位于 `checkpoints/group_{B,C,D}/`；实际使用本地 RTX 5060 + NumPy/PyTorch CUDA 后端。
+
+```bash
+python -m pip install -r wrappers/requirements.txt
+python -m wrappers.train_ablation --groups group_B group_C group_D --device cuda --torch-threads 1 --skip-completed
+python scripts/verify_stage3.py
 ```
 
 ### 标准 GitHub 一键交棒命令（自动同步更新全组看板！）
