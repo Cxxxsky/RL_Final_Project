@@ -1,0 +1,24 @@
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env_venv/
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Large intermediate training logs / raw videos (keep .npz checkpoints & summary JSONs!)
+wandb/
+outputs/
+*.mp4
+!results/hardware/*.mp4

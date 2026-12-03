@@ -1,0 +1,121 @@
+# Global Configuration for Nero Planar Pushing (Frozen in Stage 1)
+# All 4 ablation groups MUST share identical base physics, action bounds,
+# observation semantics, interaction budget, and reward weights.
+
+project:
+  name: "nero_robust_push"
+  seed_list: [0, 1, 2]
+
+env:
+  control_hz: 20                 # 20 Hz local/sim policy loop -> dt = 0.05 s
+  sim_dt: 0.005                  # 200 Hz physics integration -> 10 substeps per control step
+  substeps: 10
+  max_episode_steps: 100         # 5.0 seconds per episode
+  max_delta_xy: 0.020            # Bounded planar displacement per step: [-2.0 cm, +2.0 cm]
+  fixed_tool_z: 0.025            # Fixed end-effector height above table (m)
+  fixed_tool_quat: [0.0, 1.0, 0.0, 0.0]  # Fixed downward tool orientation (w, x, y, z)
+  pusher_radius: 0.015           # Spherical pusher tip radius (m)
+  cube_half_size: 0.025          # 5 cm cube (half-extent = 0.025 m)
+  cube_mass: 0.080               # Nominal cube mass (kg)
+  sliding_friction: 0.35         # Nominal cube-table Coulomb sliding friction
+  target_radius: 0.040           # Autonomous success threshold: 4.0 cm center-to-center
+  workspace_center: [0.45, 0.00] # Workspace origin in Nero base frame (m)
+  workspace_x_bounds: [0.25, 0.65]
+  workspace_y_bounds: [-0.25, 0.25]
+  init_ee_x_range: [0.30, 0.38]
+  init_ee_y_range: [-0.12, 0.12]
+  init_cube_x_range: [0.40, 0.48]
+  init_cube_y_range: [-0.10, 0.10]
+  target_x_range: [0.52, 0.60]
+  target_y_range: [-0.12, 0.12]
+  min_init_cube_target_dist: 0.08
+
+reward:
+  # Shared across Groups A, B, C, D (Baton #2 may refine coefficients before freezing Group A,
+  # provided all 4 groups use the exact same finalized weights)
+  reach_weight: 0.6              # Penalizes distance from pusher tip to cube
+  push_weight: 2.0               # Penalizes distance from cube to target region
+  progress_weight: 8.0           # Dense shaping on per-step reduction of cube-to-target distance
+  action_reg_weight: 0.01        # Smoothness penalty on ||a_t - a_{t-1}||^2
+  success_bonus: 5.0             # Bonus when ||cube_xy - target_xy|| <= target_radius
+  terminate_on_success: false    # Keep episode running or hold in target; evaluation tracks first-hit time
+
+network:
+  # Matched model capacity between current-input MLP (in_dim=8) and history-stacked MLP (in_dim=40)
+  # CurrentMLP (8 -> 256 -> 256 -> 2): 8*256+256 + 256*256+256 + 256*2+2 = 68,610 params
+  # HistoryMLP (40 -> 242 -> 242 -> 2): 40*242+242 + 242*242+242 + 242*2+2 = 69,214 params (<0.9% diff)
+  obs_dim: 8
+  action_dim: 2
+  history_len: 5
+  current_mlp_hidden: [256, 256]
+  history_mlp_hidden: [242, 242]
+  activation: "tanh"
+
+training:
+  # Equal interaction budget across all 4 groups on cloud GPU
+  total_env_steps: 20000000
+  num_envs: 2048
+  unroll_length: 20
+  batch_size: 1024
+  num_minibatches: 32
+  update_epochs: 4
+  learning_rate: 0.0003
+  discount_gamma: 0.99
+  gae_lambda: 0.95
+  clip_epsilon: 0.2
+  entropy_coef: 0.005
+
+ablation_groups:
+  group_A:
+    description: "Nominal PPO reference (No History, No Randomization)"
+    use_history: false
+    use_randomization: false
+  group_B:
+    description: "Effect of randomization (No History, With Randomization)"
+    use_history: false
+    use_randomization: true
+  group_C:
+    description: "Effect of temporal context (With History, No Randomization)"
+    use_history: true
+    use_randomization: false
+  group_D:
+    description: "Joint effect and interaction (With History, With Randomization)"
+    use_history: true
+    use_randomization: true
+
+randomization:
+  # Training-time fixed distributions (used when use_randomization == true in Groups B & D)
+  obs_delay_steps_range: [0, 3]       # 0 to 150 ms observation latency at 20 Hz
+  act_delay_steps_range: [0, 3]       # 0 to 150 ms actuator latency at 20 Hz
+  pos_noise_std_m: 0.003              # 3 mm Gaussian camera sensing noise
+  friction_scale_range: [0.65, 1.35]  # Table-cube friction multiplier
+  cube_mass_scale_range: [0.70, 1.30] # Cube mass multiplier
+
+evaluation:
+  episodes_per_condition: 100
+  hardware_trials_per_group: 5
+  held_out_conditions:
+    nominal:
+      obs_delay_steps: 0
+      act_delay_steps: 0
+      pos_noise_std_m: 0.0
+      pos_bias_xy_m: [0.0, 0.0]
+      friction_scale: 1.0
+    unseen_delays:
+      obs_delay_steps: 4              # Held-out 200 ms observation delay
+      act_delay_steps: 4              # Held-out 200 ms action delay
+      pos_noise_std_m: 0.003
+      pos_bias_xy_m: [0.0, 0.0]
+      friction_scale: 1.0
+    sensing_bias:
+      obs_delay_steps: 1
+      act_delay_steps: 1
+      pos_noise_std_m: 0.005
+      pos_bias_xy_m: [0.012, -0.010]  # Constant calibration offset (+1.2 cm, -1.0 cm)
+      friction_scale: 1.0
+    combined_perturbations:
+      obs_delay_steps: 4
+      act_delay_steps: 3
+      pos_noise_std_m: 0.005
+      pos_bias_xy_m: [0.010, -0.008]
+      friction_scale: 0.60            # Low-friction unseen surface + high latency + sensing bias

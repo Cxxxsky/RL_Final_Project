@@ -1,0 +1,79 @@
+<mujoco model="nero_planar_push">
+  <compiler angle="radian" coordinate="local" inertiafromgeom="true"/>
+  <option timestep="0.005" gravity="0 0 -9.81" integrator="Euler" iterations="10" ls_iterations="10"/>
+
+  <visual>
+    <headlight diffuse="0.7 0.7 0.7" ambient="0.3 0.3 0.3" specular="0.1 0.1 0.1"/>
+    <rgba haze="0.15 0.2 0.25 1"/>
+    <global azimuth="135" elevation="-30" offwidth="1920" offheight="1080"/>
+  </visual>
+
+  <default>
+    <geom condim="3" friction="0.35 0.005 0.0001" solref="0.01 1.0" solimp="0.9 0.95 0.001"/>
+    <joint armature="0.02" damping="4.0"/>
+  </default>
+
+  <asset>
+    <texture type="2d" name="grid_tex" builtin="checker" width="512" height="512" rgb1="0.18 0.20 0.23" rgb2="0.24 0.27 0.31"/>
+    <material name="table_mat" texture="grid_tex" texrepeat="6 6" reflectance="0.05"/>
+    <material name="nero_body_mat" rgba="0.22 0.24 0.28 1"/>
+    <material name="pusher_mat" rgba="0.15 0.55 0.88 1"/>
+    <material name="cube_mat" rgba="0.90 0.32 0.22 1"/>
+    <material name="target_mat" rgba="0.18 0.78 0.42 0.45"/>
+  </asset>
+
+  <worldbody>
+    <light pos="0.45 0.0 1.5" dir="0 0 -1" directional="true"/>
+    <camera name="top_cam" pos="0.45 0.0 0.85" xyaxes="0 -1 0 1 0 0" fovy="48"/>
+    <camera name="iso_cam" pos="0.92 -0.58 0.55" xyaxes="0.55 0.83 0 -0.42 0.28 0.86" fovy="45"/>
+
+    <!-- Workspace Table Plane -->
+    <geom name="table_plane" type="plane" pos="0.45 0 0" size="0.60 0.60 0.05" material="table_mat" contype="1" conaffinity="1"/>
+
+    <!-- Workspace Boundary Visual Markers (Non-colliding) -->
+    <geom name="ws_border_n" type="box" pos="0.45 0.255 0.002" size="0.205 0.003 0.002" rgba="0.5 0.55 0.6 0.5" contype="0" conaffinity="0"/>
+    <geom name="ws_border_s" type="box" pos="0.45 -0.255 0.002" size="0.205 0.003 0.002" rgba="0.5 0.55 0.6 0.5" contype="0" conaffinity="0"/>
+    <geom name="ws_border_e" type="box" pos="0.655 0.0 0.002" size="0.003 0.255 0.002" rgba="0.5 0.55 0.6 0.5" contype="0" conaffinity="0"/>
+    <geom name="ws_border_w" type="box" pos="0.245 0.0 0.002" size="0.003 0.255 0.002" rgba="0.5 0.55 0.6 0.5" contype="0" conaffinity="0"/>
+
+    <!-- AgileX Nero Base Pedestal (Visual only -> zero MJX mesh collision overhead) -->
+    <body name="nero_base" pos="0.0 0.0 0.0">
+      <geom name="nero_pedestal" type="cylinder" pos="0 0 0.12" size="0.065 0.12" material="nero_body_mat" contype="0" conaffinity="0"/>
+      <geom name="nero_shoulder" type="capsule" fromto="0 0 0.24 0.22 0 0.30" size="0.042" material="nero_body_mat" contype="0" conaffinity="0"/>
+    </body>
+
+    <!-- Target Region Visual Disc (Moved on episode reset via mocap body) -->
+    <body name="target_zone" mocap="true" pos="0.56 0.0 0.001">
+      <geom name="target_disc" type="cylinder" size="0.040 0.0015" material="target_mat" contype="0" conaffinity="0"/>
+      <site name="target_site" pos="0 0 0.002" size="0.006" rgba="0.1 0.9 0.3 0.9"/>
+    </body>
+
+    <!-- Fixed-Height, Fixed-Orientation Planar Pusher End-Effector -->
+    <!-- Body origin at (0, 0, 0.025) so slide joint qpos/ctrl equal exact world (x, y) coordinates! -->
+    <body name="nero_ee" pos="0.0 0.0 0.025">
+      <joint name="ee_slide_x" type="slide" axis="1 0 0" pos="0 0 0" limited="true" range="0.25 0.65" damping="12.0"/>
+      <joint name="ee_slide_y" type="slide" axis="0 1 0" pos="0 0 0" limited="true" range="-0.25 0.25" damping="12.0"/>
+      <!-- Vertical tool stem (visual only) -->
+      <geom name="ee_stem" type="cylinder" pos="0 0 0.065" size="0.011 0.055" material="nero_body_mat" contype="0" conaffinity="0"/>
+      <geom name="ee_flange" type="cylinder" pos="0 0 0.125" size="0.024 0.012" material="nero_body_mat" contype="0" conaffinity="0"/>
+      <!-- Primitive spherical collision tip for fast, stable MJX & MuJoCo contact dynamics -->
+      <geom name="pusher_tip" type="sphere" pos="0 0 0" size="0.015" mass="0.35" material="pusher_mat" contype="1" conaffinity="1"/>
+      <site name="ee_site" pos="0 0 0" size="0.005" rgba="0.2 0.6 1.0 1"/>
+    </body>
+
+    <!-- Manipulated 5 cm Cube -->
+    <body name="cube" pos="0.44 0.0 0.025">
+      <freejoint name="cube_freejoint"/>
+      <geom name="cube_geom" type="box" size="0.025 0.025 0.025" mass="0.080" material="cube_mat" contype="1" conaffinity="1"/>
+      <!-- Top fiducial marker visual (representing AprilTag on real cube) -->
+      <geom name="cube_tag_visual" type="box" pos="0 0 0.0252" size="0.016 0.016 0.0005" rgba="0.96 0.96 0.96 1" contype="0" conaffinity="0"/>
+      <site name="cube_site" pos="0 0 0" size="0.005" rgba="1.0 0.3 0.2 1"/>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <!-- Position servo actuators driving desired planar end-effector coordinates (x_des, y_des) -->
+    <position name="act_ee_x" joint="ee_slide_x" kp="180.0" ctrlrange="0.25 0.65"/>
+    <position name="act_ee_y" joint="ee_slide_y" kp="180.0" ctrlrange="-0.25 0.25"/>
+  </actuator>
+</mujoco>

@@ -1,0 +1,18 @@
+# Core dependencies (all stages)
+numpy>=1.24.0
+PyYAML>=6.0
+
+# Simulation & Cloud PPO Training (Stages 2, 3, 4 on H100 / Linux)
+mujoco>=3.2.0
+mujoco-mjx>=3.2.0
+playground>=0.0.4
+brax>=0.12.0
+jax>=0.4.34
+
+# Evaluation & Plotting (Stage 4)
+matplotlib>=3.8.0
+scipy>=1.11.0
+
+# Local Perception & Real-Robot Deployment (Stages 4 & 5)
+opencv-python>=4.9.0
+# pyAgxArm  # Install from official AgileX SDK repository on Nero robot host
