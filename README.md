@@ -4,6 +4,26 @@
 *Reinforcement Learning Course Final Project*  
 **Team Members**: Yuxuan Yang (`260010062`), Shuguo Hu (`260010019`), Zhiqi Zhang (`260010129`), Xinzhe Du (`260010166`), Zhanhong Lin (`260010153`)
 
+<!-- RELAY_STATUS_START -->
+
+### 📡 实时接龙进度看板（进度：`██░░░░░░░░░░` 1/6 · 17%｜最近更新：`2026-12-03 22:10 (UTC+8)`）
+
+> 🔥 **当前持棒：第 2 棒 · Zhiqi Zhang (`260010129`)** — 云端 PPO 训练管线、容量对齐网络与 Group A 基线  
+> 📂 专属目录：`train/, checkpoints/group_A/` ｜ ⏰ 建议窗口：周五 09:00 – 周五 22:30  
+> 💻 **完成后一键交棒**：`python scripts/handoff.py --stage 2 --note "填写你的完成备注" --push`
+
+| 阶段 | 负责人 | 状态 | Git Tag | 更新时间 | 交棒备注 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **第 1 棒** | Yuxuan Yang | ✅ 已完成 | `stage-1-env-ready` | `2026-12-03 22:05` | 完成全局配置、8维/2维冻结接口、MuJoCo/MJX双后端推块环境与报告2.1节，verify_stage1全项通过。 |
+| **第 2 棒** | Zhiqi Zhang | 🏃 进行中 (当前持棒) | `stage-2-ppo-ready` | `2026-12-03 22:10` | 等待接棒：拉取 main 分支开发云端 PPO 并训练 Group A (seeds 0, 1, 2)。 |
+| **第 3 棒** | Zhanhong Lin | ⏳ 待接力 | `stage-3-ablation-ready` | `-` | 待第 2 棒完成后接力：实现延迟/噪声/历史 Wrapper 并训练 Group B/C/D 共 9 个模型。 |
+| **第 4 棒** | Xinzhe Du | ⏳ 待接力 | `stage-4-eval-4090-ready` | `-` | 待第 3 棒完成后接力：跑完四类未见扰动测试集出图，并在 RTX 4090 封装相机定位与本地推理。 |
+| **第 5 棒** | Shuguo Hu | ⏳ 待接力 | `stage-5-hardware-ready` | `-` | 待第 4 棒完成后接力：连接 Nero 机械臂完成 pyAgxArm 控制回路、延迟测量与四组重复真机测试。 |
+| **终棒统合** | Yuxuan Yang | ⏳ 待接力 | `v1.0-final-submission` | `-` | 待第 5 棒完成后收官：整合全文报告、图表与展示文稿并完成课程提交。 |
+
+*💡 交互式可视化网页看板：克隆仓库后可直接用浏览器打开 [`docs/index.html`](docs/index.html)（若已开启 GitHub Pages 则每次 Push 自动发布在线网页）。*
+<!-- RELAY_STATUS_END -->
+
 ---
 
 ## 1. 项目核心目标与四组消融矩阵
@@ -81,13 +101,13 @@ pip install -r requirements.txt
 python scripts/verify_stage1.py
 ```
 
-### 标准 GitHub 交棒口令模板
-每一棒完成任务并通过验证脚本后，按以下四条命令提交并在群里通知下一位同学：
+### 标准 GitHub 一键交棒命令（自动同步更新全组看板！）
+
+每一棒完成开发并填写完对应的 `report/REPORT_DRAFT.md` 小节后，**无需手动改表格**，直接在根目录运行下面这一行命令，即可**自动运行校验、自动更新 `README.md` 实时进度栏与 `docs/index.html` 网页看板、自动提交打 Tag 并推送到 GitHub**：
 
 ```bash
-git status
-git add .
-git commit -m "feat(stage-X): complete <module_name> and report section"
-git tag stage-X-<tag_name>
-git push origin main --tags
+# 示例：第 2 棒完成后一键交棒推送（将 2 换成你的棒次编号 2/3/4/5/6）
+python scripts/handoff.py --stage 2 --note "Group A 3个种子训练收敛，报告2.2节已填" --push
 ```
+
+*(如果只想先在本地更新看板再手动提交 git，去掉末尾的 `--push` 即可；随时可用浏览器双击打开 `docs/index.html` 查看交互式可视化看板。)*
