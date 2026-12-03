@@ -1,0 +1,222 @@
+{
+  "group": "group_D",
+  "seed": 1,
+  "use_history": true,
+  "use_randomization": true,
+  "num_envs": 2048,
+  "total_env_steps": 20029440,
+  "updates": 489,
+  "unroll_length": 20,
+  "batch_size": 1280,
+  "num_minibatches": 32,
+  "update_epochs": 4,
+  "learning_rate": 0.0003,
+  "gamma": 0.99,
+  "gae_lambda": 0.95,
+  "clip_epsilon": 0.2,
+  "entropy_coef": 0.002,
+  "device": "cuda",
+  "bc_warm_start": {},
+  "policy_params": 69214,
+  "checkpoint": "checkpoints/group_D/seed_1.npz",
+  "checkpoint_sha256": "6798433f6ebf42298851d5f8b81a206065ca9076da0b433599fe966ab81cd065",
+  "training_episodes": 198656,
+  "final_running_success_rate": 0.31209729381443296,
+  "deterministic_eval": {
+    "episodes": 100,
+    "success_rate": 0.27,
+    "mean_final_error_cm": 8.39245475269854,
+    "median_final_error_cm": 6.32619708776474,
+    "mean_completion_time_sec": 4.113000002503395
+  },
+  "deterministic_eval_condition": "nominal",
+  "deterministic_training_distribution_eval": {
+    "episodes": 100,
+    "success_rate": 0.26,
+    "mean_final_error_cm": 7.580343518406154,
+    "median_final_error_cm": 5.8364203199744225,
+    "mean_completion_time_sec": 4.061999999880791
+  },
+  "training_env_backend": "frozen_vector_numpy",
+  "config_sha256": "a644a814b9473a3c2fd32bc5b35ff04dfad9dbd0c0d26e57a109389ab231edb3",
+  "run_fingerprint": "326686d066e22182f4ad93544fb02bd40a9c8d8dd3ddb54b6cfce65077427110",
+  "training_config": {
+    "requested_env_steps": 20000000,
+    "executed_env_steps": 20029440,
+    "updates": 489,
+    "num_envs": 2048,
+    "unroll_length": 20,
+    "batch_size": 1280,
+    "num_minibatches": 32,
+    "update_epochs": 4,
+    "learning_rate": 0.0003,
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "clip_epsilon": 0.2,
+    "entropy_coef": 0.002,
+    "init_log_std": -0.7,
+    "value_coef": 0.5,
+    "max_grad_norm": 0.5,
+    "normalize_rewards": false,
+    "bc_warm_start": {},
+    "actor_hidden_dims": [
+      242,
+      242
+    ],
+    "critic_hidden_dims": [
+      256,
+      256
+    ],
+    "history_len": 5,
+    "use_history": true,
+    "use_randomization": true,
+    "reward_weights": {
+      "reach_weight": 4.0,
+      "push_weight": 3.0,
+      "progress_weight": 20.0,
+      "action_reg_weight": 0.01,
+      "success_bonus": 10.0
+    },
+    "eval_episodes": 100
+  },
+  "reward_weights": {
+    "reach_weight": 4.0,
+    "push_weight": 3.0,
+    "progress_weight": 20.0,
+    "action_reg_weight": 0.01,
+    "success_bonus": 10.0
+  },
+  "resolved_env_spec": {
+    "control_hz": 20,
+    "sim_dt": 0.005,
+    "substeps": 10,
+    "max_episode_steps": 100,
+    "max_delta_xy": 0.02,
+    "fixed_tool_z": 0.025,
+    "fixed_tool_quat": [
+      0.0,
+      1.0,
+      0.0,
+      0.0
+    ],
+    "pusher_radius": 0.015,
+    "cube_half_size": 0.025,
+    "cube_mass": 0.08,
+    "sliding_friction": 0.35,
+    "target_radius": 0.04,
+    "workspace_center": [
+      0.45,
+      0.0
+    ],
+    "workspace_x_bounds": [
+      0.25,
+      0.65
+    ],
+    "workspace_y_bounds": [
+      -0.25,
+      0.25
+    ],
+    "init_ee_x_range": [
+      0.3,
+      0.38
+    ],
+    "init_ee_y_range": [
+      -0.12,
+      0.12
+    ],
+    "init_cube_x_range": [
+      0.4,
+      0.48
+    ],
+    "init_cube_y_range": [
+      -0.1,
+      0.1
+    ],
+    "target_x_range": [
+      0.52,
+      0.6
+    ],
+    "target_y_range": [
+      -0.12,
+      0.12
+    ],
+    "min_init_cube_target_dist": 0.08,
+    "reach_weight": 4.0,
+    "push_weight": 3.0,
+    "progress_weight": 20.0,
+    "action_reg_weight": 0.01,
+    "success_bonus": 10.0,
+    "terminate_on_success": false
+  },
+  "randomization_config": {
+    "obs_delay_steps_range": [
+      0,
+      3
+    ],
+    "act_delay_steps_range": [
+      0,
+      3
+    ],
+    "pos_noise_std_m": 0.003,
+    "friction_scale_range": [
+      0.65,
+      1.35
+    ],
+    "cube_mass_scale_range": [
+      0.7,
+      1.3
+    ]
+  },
+  "software_hardware": {
+    "recorded_at_utc": "2026-12-03T17:15:34.233096+00:00",
+    "python": "3.9.25",
+    "executable": "C:\\Users\\260010153\\anaconda3\\envs\\pytorch\\python.exe",
+    "numpy": "1.26.4",
+    "torch": "2.7.1+cu128",
+    "pyyaml": "6.0.3",
+    "platform": "Windows-10-10.0.26200-SP0",
+    "cpu": "Intel64 Family 6 Model 198 Stepping 2, GenuineIntel",
+    "logical_cpu_count": 20,
+    "device": "cuda",
+    "device_name": "NVIDIA GeForce RTX 5060",
+    "cuda_runtime": "12.8",
+    "torch_threads": 1,
+    "torch_interop_threads": 1,
+    "cuda_matmul_allow_tf32": false,
+    "cudnn_allow_tf32": true,
+    "float32_matmul_precision": "highest",
+    "mixed_precision": false,
+    "metric_collection": "Detached scalars reduced in float64 once per PPO update; parameters/RNG unchanged."
+  },
+  "source_provenance": {
+    "wrappers/core.py": {
+      "sha256": "e6eb81f6d35700bd11d76e9373938bd2561ccf15eb3e7fb35b7eb64d104da951",
+      "algorithm_sha256": "f379931f7110df84232404f100e236ef5fccf4219eafb3f925999d873d5c0c79"
+    },
+    "wrappers/train_ablation.py": {
+      "sha256": "58af93b0ce058fec1ac275d81559e923d3992083d3f06507f827067d715aeec3",
+      "algorithm_sha256": "3b512892e6ac4b9d2abdd5870499bc4a16980f5012da88a3957e49cd1a76f604"
+    },
+    "train/vector_env.py": {
+      "sha256": "fc52a393eaab7a71ff1ec4cdba6a21bac1b7677703c3f15cb48e1459f6d569be",
+      "algorithm_sha256": "df4c274920c21fcd6edc966303b819c8afed1443821850720863b01131a85d05"
+    },
+    "train/networks.py": {
+      "sha256": "67da85f5930a0b6ed5df898ab234cbdb3f8df724b1317b131802df34f02a1363",
+      "algorithm_sha256": "141c2724ec5252dce83a7e45172433989c20a185ccad9450eb85d50237a434b7"
+    },
+    "train/train_ppo.py": {
+      "sha256": "56c8e1d58bd77ba2712ffbc59c96cec6e209b5094c4ac0967ba878c7e3b6c1b9",
+      "algorithm_sha256": "ec0fe5b123c269a05693b2d7b0fe45d682e27d8adec3813992cb5ec705a68330"
+    },
+    "env/interface_spec.py": {
+      "sha256": "ae85a064bdaebfd30e74042a628d55a5d567976d58ac64ec9a28d502a9d01ca1",
+      "algorithm_sha256": "f740a230d27420db7a2985012bf8903f708a6a5431a53ffb77de0f8ecff523d7"
+    },
+    "env/nero_push_base_env.py": {
+      "sha256": "6bf0704f62fc7c8f3dc202795024bdbdfc97ad83d5e9c616a83b1516afb4902d",
+      "algorithm_sha256": "ced6e49a8f643585d3242293cb5f5936cbfcf6d6dfafb288491ec5c49442e742"
+    }
+  },
+  "wall_clock_sec": 283.4739922
+}
