@@ -1,8 +1,8 @@
 {
   "project_name": "Robust Reinforcement Learning for Nero Manipulation",
   "repo_url": "https://github.com/Cxxxsky/RL_Final_Project",
-  "last_updated": "2026-12-03 22:10 (UTC+8)",
-  "current_stage": 2,
+  "last_updated": "2026-12-03 23:07 (UTC+8)",
+  "current_stage": 3,
   "stages": [
     {
       "stage": 1,
@@ -30,9 +30,9 @@
       "owned_dirs": "train/, checkpoints/group_A/",
       "verify_script": "scripts/verify_stage2.py",
       "report_section": "Section 2.2 (PPO Baseline & Capacity Matching)",
-      "status": "in_progress",
-      "updated_at": "2026-12-03 22:10",
-      "note": "等待接棒：拉取 main 分支开发云端 PPO 并训练 Group A (seeds 0, 1, 2)。"
+      "status": "completed",
+      "updated_at": "2026-12-03 23:07",
+      "note": "Group A 3 seeds × 20M steps 全部完成；PPO 管线+容量对齐网络+verify_stage2 6/6 通过；奖励权重已冻结并写入 configs/default.yaml，B/C/D 必须沿用；导出 checkpoints/group_A/seed_0-2.npz 与训练曲线，确定性成功率 75/56/40%（均值57%）；报告2.2已填；详见 train/README.md 与 checkpoints/group_A/README.md。"
     },
     {
       "stage": 3,
@@ -45,8 +45,8 @@
       "owned_dirs": "wrappers/, checkpoints/group_{B,C,D}/",
       "verify_script": "scripts/verify_stage3.py",
       "report_section": "Section 2.3 (History Stacking & Delay Randomization)",
-      "status": "pending",
-      "updated_at": "-",
+      "status": "in_progress",
+      "updated_at": "2026-12-03 23:07",
       "note": "待第 2 棒完成后接力：实现延迟/噪声/历史 Wrapper 并训练 Group B/C/D 共 9 个模型。"
     },
     {

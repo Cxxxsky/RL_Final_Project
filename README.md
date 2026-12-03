@@ -6,17 +6,17 @@
 
 <!-- RELAY_STATUS_START -->
 
-### 📡 实时接龙进度看板（进度：`██░░░░░░░░░░` 1/6 · 17%｜最近更新：`2026-12-03 22:10 (UTC+8)`）
+### 📡 实时接龙进度看板（进度：`████░░░░░░░░` 2/6 · 33%｜最近更新：`2026-12-03 23:07 (UTC+8)`）
 
-> 🔥 **当前持棒：第 2 棒 · Zhiqi Zhang (`260010129`)** — 云端 PPO 训练管线、容量对齐网络与 Group A 基线  
-> 📂 专属目录：`train/, checkpoints/group_A/` ｜ ⏰ 建议窗口：周五 09:00 – 周五 22:30  
-> 💻 **完成后一键交棒**：`python scripts/handoff.py --stage 2 --note "填写你的完成备注" --push`
+> 🔥 **当前持棒：第 3 棒 · Zhanhong Lin (`260010153`)** — 观测历史栈、延迟队列与域随机化消融训练  
+> 📂 专属目录：`wrappers/, checkpoints/group_{B,C,D}/` ｜ ⏰ 建议窗口：周五 22:30 – 周六 13:30  
+> 💻 **完成后一键交棒**：`python scripts/handoff.py --stage 3 --note "填写你的完成备注" --push`
 
 | 阶段 | 负责人 | 状态 | Git Tag | 更新时间 | 交棒备注 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **第 1 棒** | Yuxuan Yang | ✅ 已完成 | `stage-1-env-ready` | `2026-12-03 22:05` | 完成全局配置、8维/2维冻结接口、MuJoCo/MJX双后端推块环境与报告2.1节，verify_stage1全项通过。 |
-| **第 2 棒** | Zhiqi Zhang | 🏃 进行中 (当前持棒) | `stage-2-ppo-ready` | `2026-12-03 22:10` | 等待接棒：拉取 main 分支开发云端 PPO 并训练 Group A (seeds 0, 1, 2)。 |
-| **第 3 棒** | Zhanhong Lin | ⏳ 待接力 | `stage-3-ablation-ready` | `-` | 待第 2 棒完成后接力：实现延迟/噪声/历史 Wrapper 并训练 Group B/C/D 共 9 个模型。 |
+| **第 2 棒** | Zhiqi Zhang | ✅ 已完成 | `stage-2-ppo-ready` | `2026-12-03 23:07` | Group A 3 seeds × 20M steps 全部完成；PPO 管线+容量对齐网络+verify_stage2 6/6 通过；奖励权重已冻结并写入 configs/default.yaml，B/C/D 必须沿用；导出 checkpoints/group_A/seed_0-2.npz 与训练曲线，确定性成功率 75/56/40%（均值57%）；报告2.2已填；详见 train/README.md 与 checkpoints/group_A/README.md。 |
+| **第 3 棒** | Zhanhong Lin | 🏃 进行中 (当前持棒) | `stage-3-ablation-ready` | `2026-12-03 23:07` | 待第 2 棒完成后接力：实现延迟/噪声/历史 Wrapper 并训练 Group B/C/D 共 9 个模型。 |
 | **第 4 棒** | Xinzhe Du | ⏳ 待接力 | `stage-4-eval-4090-ready` | `-` | 待第 3 棒完成后接力：跑完四类未见扰动测试集出图，并在 RTX 4090 封装相机定位与本地推理。 |
 | **第 5 棒** | Shuguo Hu | ⏳ 待接力 | `stage-5-hardware-ready` | `-` | 待第 4 棒完成后接力：连接 Nero 机械臂完成 pyAgxArm 控制回路、延迟测量与四组重复真机测试。 |
 | **终棒统合** | Yuxuan Yang | ⏳ 待接力 | `v1.0-final-submission` | `-` | 待第 5 棒完成后收官：整合全文报告、图表与展示文稿并完成课程提交。 |
