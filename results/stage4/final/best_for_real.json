@@ -1,0 +1,30 @@
+{
+  "group_A": {
+    "seed": 0,
+    "checkpoint": "checkpoints/group_A/seed_0.npz",
+    "validation_success_rate": 0.265,
+    "validation_mean_error_m": 0.10382323313038797,
+    "sha256": "75d033e6af4b63a72a8ee9a3d05d08abe6ba0c681c785118cc56ea058282630a"
+  },
+  "group_B": {
+    "seed": 2,
+    "checkpoint": "checkpoints/group_B/seed_2.npz",
+    "validation_success_rate": 0.1,
+    "validation_mean_error_m": 0.1349324577092193,
+    "sha256": "cb56c36b1e0f163a4ea07915a945ebff946d4c954bade631ae728143fb981052"
+  },
+  "group_C": {
+    "seed": 2,
+    "checkpoint": "checkpoints/group_C/seed_2.npz",
+    "validation_success_rate": 0.23,
+    "validation_mean_error_m": 0.11792201129661406,
+    "sha256": "16dd679aef1dc4664e13cc9105c0b2e13b9dca99d5956a7ca9c8027d2bb77307"
+  },
+  "group_D": {
+    "seed": 0,
+    "checkpoint": "checkpoints/group_D/seed_0.npz",
+    "validation_success_rate": 0.25,
+    "validation_mean_error_m": 0.16278059641364961,
+    "sha256": "5f100969368bbfb717a2ae8925fbb9c52496ca35e1ac3c68e08722f26e2028aa"
+  }
+}

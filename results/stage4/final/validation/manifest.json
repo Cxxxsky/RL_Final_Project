@@ -1,0 +1,67 @@
+{
+  "protocol": "stage3-queues-cube-noise-scaled-table",
+  "backend": "mujoco",
+  "first_seed": 70000,
+  "episodes": 50,
+  "config_sha256": "a644a814b9473a3c2fd32bc5b35ff04dfad9dbd0c0d26e57a109389ab231edb3",
+  "settings": {
+    "episodes_per_condition": 100,
+    "hardware_trials_per_group": 5,
+    "held_out_conditions": {
+      "nominal": {
+        "obs_delay_steps": 0,
+        "act_delay_steps": 0,
+        "pos_noise_std_m": 0.0,
+        "pos_bias_xy_m": [
+          0.0,
+          0.0
+        ],
+        "friction_scale": 1.0
+      },
+      "unseen_delays": {
+        "obs_delay_steps": 4,
+        "act_delay_steps": 4,
+        "pos_noise_std_m": 0.003,
+        "pos_bias_xy_m": [
+          0.0,
+          0.0
+        ],
+        "friction_scale": 1.0
+      },
+      "sensing_bias": {
+        "obs_delay_steps": 1,
+        "act_delay_steps": 1,
+        "pos_noise_std_m": 0.005,
+        "pos_bias_xy_m": [
+          0.012,
+          -0.01
+        ],
+        "friction_scale": 1.0
+      },
+      "combined_perturbations": {
+        "obs_delay_steps": 4,
+        "act_delay_steps": 3,
+        "pos_noise_std_m": 0.005,
+        "pos_bias_xy_m": [
+          0.01,
+          -0.008
+        ],
+        "friction_scale": 0.6
+      }
+    }
+  },
+  "models": {
+    "group_A/seed_0": "75d033e6af4b63a72a8ee9a3d05d08abe6ba0c681c785118cc56ea058282630a",
+    "group_A/seed_1": "72463a7bf3ec26d0685a28e99bcf87cc80a15bbc0f8fd50b83c5497b6de3f45b",
+    "group_A/seed_2": "b30376949a9c5a97060b32031454b223b983da34ba9d2f17a56f8ca034fd564f",
+    "group_B/seed_0": "077c25f5015ba99c3d5538ce419f4d4b7f7816fd5dec40f101a678f32b0bdb25",
+    "group_B/seed_1": "6535a9418060a520e68e532b0e844ea88b0bcab9854efed1cb57aa4a306d580d",
+    "group_B/seed_2": "cb56c36b1e0f163a4ea07915a945ebff946d4c954bade631ae728143fb981052",
+    "group_C/seed_0": "e32099092bc918494ea8d72143098cba37a8ad579d1105178cfa8349fccdd97b",
+    "group_C/seed_1": "edd5bdac1aea9dc4e581739f4a78738e8b56d0440eb15e1ace3f4a2f6faab153",
+    "group_C/seed_2": "16dd679aef1dc4664e13cc9105c0b2e13b9dca99d5956a7ca9c8027d2bb77307",
+    "group_D/seed_0": "5f100969368bbfb717a2ae8925fbb9c52496ca35e1ac3c68e08722f26e2028aa",
+    "group_D/seed_1": "6798433f6ebf42298851d5f8b81a206065ca9076da0b433599fe966ab81cd065",
+    "group_D/seed_2": "ccc98163bffab676a1a9e46d5cace3ec4c80d76e5684adf636439cb86b5de3e7"
+  }
+}

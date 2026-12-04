@@ -1,0 +1,36 @@
+name, driver_version
+NVIDIA GeForce RTX 5090, 580.95.05
+NVIDIA GeForce RTX 5090/PCIe/SSE2 (480, 640, 3)
+nominal, 8 inputs: reset and 40 commands match
+nominal, 40 inputs: reset and 40 commands match
+unseen_delays, 8 inputs: reset and 40 commands match
+unseen_delays, 40 inputs: reset and 40 commands match
+sensing_bias, 8 inputs: reset and 40 commands match
+sensing_bias, 40 inputs: reset and 40 commands match
+combined_perturbations, 8 inputs: reset and 40 commands match
+combined_perturbations, 40 inputs: reset and 40 commands match
+============================================================================
+Nero Planar Pushing — Stage 3 Handoff Verification
+============================================================================
+[PASS] Exact 0/2/4-step sensor and actuator timing; partial reset preserves other lanes.
+[PASS] K=5 history is oldest-to-newest, reset-padded, and isolated across lanes.
+[PASS] Zero-perturbation wrapper exactly preserves nominal trajectories and terminal metrics.
+[PASS] Delayed physical action and current sent-command observation remain distinct and aligned.
+[PASS] Camera noise/bias uses one cube measurement, is seeded, and preserves true physics/reward.
+[PASS] Fixed randomization is reproducible and bounded; friction and mass change actual trajectories.
+[PASS] Asynchronous manual/autoreset clears old history/commands and retains terminal metrics.
+[PASS] Returned observations remain immutable through later steps, buffer wraps and resets.
+[PASS] Shared B/C/D factory applies the correct randomization/history switches and 8/40 dimensions.
+[PASS] Nine final policies pass 32-lane closed-loop episodes; source/config/checkpoint hashes agree.
+[PASS] Matched PPO/rewards/20M budgets, per-update records, evaluations and summaries are complete.
+STAGE 3 OK — Nine policies verified; ready for `stage-3-ablation-ready`.
+Result directory: /mnt/afs/260010166/nero_rl/runs/stage4-bb75a28-bmdEKM/mujoco/run.MqXsaq
+Saved 4800 episodes from 12 models to /mnt/afs/260010166/nero_rl/runs/stage4-bb75a28-bmdEKM/mujoco/run.MqXsaq/test
+Saved 2400 episodes from 12 models to /mnt/afs/260010166/nero_rl/runs/stage4-bb75a28-bmdEKM/mujoco/run.MqXsaq/validation
+Verified 12 checkpoints, 4 conditions, 100 test layouts and 50 validation layouts. Backend: mujoco.
+Inspect camera video, hardware model, failure analysis and Stage 3 wrapper alignment separately.
+100 frames; 100 detections; first hit: 39
+100 frames; 100 detections; first hit: 43
+100 frames; 100 detections; first hit: 33
+100 frames; 100 detections; first hit: None
+NERO_STAGE4_COMPLETE

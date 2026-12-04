@@ -81,10 +81,46 @@ The full four-condition robustness comparison and statistical interpretation are
 ---
 
 ## 3. Simulation Evaluation, Statistical Spread & Failure Analysis
-> **[第 4 棒 — Xinzhe Du 在交棒前填写]**  
-> - 展示 A/B/C/D 四组在四大 Held-out 测试条件（`nominal`, `unseen_delays`, `sensing_bias`, `combined_perturbations`）下的四项指标对比（自主成功率、最终位置误差、完成时间、学习效率），引用 `report/figures/` 中的统计图（含 3 seeds 独立散点与区间分布）。  
-> - 定量回答核心科学问题：单独随机化（B vs A）、单独历史（C vs A）、以及两者结合的交互效应（D vs B/C）。  
-> - **Failure Analysis**：归纳未见大延迟与感知偏置下的典型失败模式（如推过头振荡、侧面滑脱、静态偏置停滞）。
+
+### 3.1 Held-out evaluation and policy selection
+
+We evaluated 12 frozen policies (Groups A–D, three training seeds each) on 100 identical held-out layouts per condition (50000–50099). The metric is first entry of the cube centre within 4 cm of the target over 100 control steps (5 s). We simulated sensor and command delays with the shared Stage 3 queues and used the same seeded sensing errors across policies. The independent selection split used 50 additional layouts per model and condition (70000–70049). Each group's representative maximized mean validation success over the four conditions, breaking ties by lower final error and then lower seed. The selected seeds were A0, B2, C2 and D0.
+
+| Group | Nominal | Unseen delays | Sensing bias | Combined | All conditions |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 63/300 | 12/300 | 29/300 | 13/300 | 117/1200 (9.75%) |
+| B | 35/300 | 27/300 | 22/300 | 28/300 | 112/1200 (9.33%) |
+| C | 38/300 | 23/300 | 52/300 | 45/300 | 158/1200 (13.17%) |
+| D | 18/300 | 36/300 | 23/300 | 46/300 | 123/1200 (10.25%) |
+
+Each entry below is mean final cube–target distance (cm) / mean time to first success in successful episodes (s). A successful episode can leave the target after first entry, so these metrics capture different behaviour.
+
+| Group | Nominal | Unseen delays | Sensing bias | Combined |
+| --- | ---: | ---: | ---: | ---: |
+| A | 9.51 / 2.65 | 13.27 / 3.12 | 11.79 / 2.56 | 13.20 / 2.74 |
+| B | 13.66 / 2.07 | 12.92 / 1.98 | 14.93 / 1.76 | 14.74 / 1.85 |
+| C | 11.26 / 2.28 | 16.45 / 2.76 | 11.85 / 2.15 | 18.03 / 2.90 |
+| D | 12.54 / 2.32 | 11.73 / 2.88 | 13.36 / 3.15 | 13.19 / 2.75 |
+
+![Success, final error and first-hit time across training seeds](figures/comparison.png)
+
+Figure 2 shows each training seed as a point and the observed min–max range as a line. B versus A increased success by 5.0 percentage points under unseen delays, with lower nominal success. C versus A increased success by 7.7 percentage points under sensing bias and 10.7 points under the combined condition, with lower nominal success. D reached 12.0% under unseen delays, compared with 9.0% for B and 7.7% for C. D and C achieved 15.3% and 15.0% in the combined condition. Three training seeds support descriptive comparisons here.
+
+![Cumulative training success versus environment interactions](figures/learning_efficiency.png)
+
+Figure 3 shows cumulative training success against actual environment steps. Thin lines correspond to training seeds. The mean and min–max shading summarize the same three seeds per group. Training curves reflect each group's own training distribution. Final test performance uses independent MuJoCo start states and fixed perturbations.
+
+### 3.2 Failure trajectories and protocol verification
+
+For the shared layout 50000, A seed 2 moved the cube by less than 0.5 cm under unseen delays, leaving it approximately 15 cm from the target. Under sensing bias, B seed 0 approached to 10.34 cm and subsequently ended at 22.27 cm, whereas A seed 0 approached to 5.04 cm and narrowly missed the 4 cm success threshold. These cases illustrate insufficient displacement, progress followed by retreat, and a near miss. Cube trajectories support those observations. Establishing the detailed contact mechanism would require additional robot and contact traces. Full examples are in [the failure archive](../results/stage4/final/test/example_failures.json).
+
+We checked the friction of MuJoCo's generated cube–table contacts. Scaling the cube geometry alone left the sliding contact at 0.35. The corrected evaluator scales the table in the combined condition as well, giving a measured contact friction of 0.21. The final tables use a MuJoCo rerun with this check. Nominal, unseen-delay and sensing-bias success counts and all four selection identities matched the original run. The camera and selected-policy replays were validated in the RTX 5090 job `pt-20o8l5wa`. [Results and verification](../results/stage4/README.md) · [Camera interface](../deploy/README.md)
+
+### 3.3 Follow-up experiments
+
+We calibrated the training simulator's end-effector response against independent MuJoCo motions while retaining the PPO configuration and using the same three training seeds and 20,029,440 steps per seed. With that change, the mean held-out success rate across the four conditions rose from 13.67% to 22.33% on layouts 92000–92099. Unseen-delay success fell from 12.3% to 7.3%. Independent straight-push trajectories reduced the cube-position RMSE from 64.91 mm to 5.88 mm. [Calibration data](../results/stage4/extensions/calibration/)
+
+Group E (geometry-guided residual PPO) uses the existing geometric controller to supply a base action and a five-frame PPO policy to supply a bounded correction. We matched the direct-action PPO to E on training environment, perturbations, reward, architecture, seeds and 3,031,040 interactions per seed. On fresh layouts 94000–94099, direct-action PPO, geometry alone and E scored 3.00%, 41.75% and 44.17% overall. E improved unseen-delay success from 7.0% to 19.0% and the combined condition from 10.0% to 23.7%, with improvement in each of the three residual seeds for both conditions. Sensing-bias success fell from 61% to 47%. [Follow-up code and protocols](../eval/extensions/README.md) · [Group E evaluation data](../results/stage4/extensions/residual/)
 
 ---
 
