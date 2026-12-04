@@ -1,0 +1,44 @@
+{
+  "group": "group_A",
+  "trained_seeds": [
+    1
+  ],
+  "network": "CurrentMLP 8-256-256-2 (tanh)",
+  "device": "cuda",
+  "runs": [
+    {
+      "group": "group_A",
+      "seed": 1,
+      "use_history": false,
+      "use_randomization": false,
+      "num_envs": 2048,
+      "total_env_steps": 20029440,
+      "updates": 489,
+      "unroll_length": 20,
+      "batch_size": 1280,
+      "num_minibatches": 32,
+      "update_epochs": 4,
+      "learning_rate": 0.0003,
+      "gamma": 0.99,
+      "gae_lambda": 0.95,
+      "clip_epsilon": 0.2,
+      "entropy_coef": 0.002,
+      "device": "cuda",
+      "bc_warm_start": {},
+      "policy_params": 68610,
+      "checkpoint": "/mnt/afs/260010166/nero_rl/runs/ae-20261203T170652Z.2ubU/A/seed-1/seed_1.npz",
+      "training_episodes": 198656,
+      "final_running_success_rate": 0.31951212145618557,
+      "deterministic_eval": {
+        "episodes": 100,
+        "success_rate": 0.48,
+        "mean_final_error_cm": 7.30136700021103,
+        "median_final_error_cm": 4.568282887339592,
+        "mean_completion_time_sec": 3.3984999960660933
+      },
+      "wall_clock_sec": 201.82459941809066
+    }
+  ],
+  "deterministic_eval_mean_success": 0.48,
+  "deterministic_eval_mean_final_error_cm": 7.30136700021103
+}

@@ -1,0 +1,32 @@
+{
+  "group": "group_A",
+  "seed": 0,
+  "use_history": false,
+  "use_randomization": false,
+  "num_envs": 2048,
+  "total_env_steps": 20029440,
+  "updates": 489,
+  "unroll_length": 20,
+  "batch_size": 1280,
+  "num_minibatches": 32,
+  "update_epochs": 4,
+  "learning_rate": 0.0003,
+  "gamma": 0.99,
+  "gae_lambda": 0.95,
+  "clip_epsilon": 0.2,
+  "entropy_coef": 0.002,
+  "device": "cuda",
+  "bc_warm_start": {},
+  "policy_params": 68610,
+  "checkpoint": "/mnt/afs/260010166/nero_rl/runs/ae-20261203T170652Z.2ubU/A/seed-0/seed_0.npz",
+  "training_episodes": 198656,
+  "final_running_success_rate": 0.19634946842783504,
+  "deterministic_eval": {
+    "episodes": 100,
+    "success_rate": 0.21,
+    "mean_final_error_cm": 10.001922758296132,
+    "median_final_error_cm": 8.196908980607986,
+    "mean_completion_time_sec": 4.123999998569489
+  },
+  "wall_clock_sec": 193.98266048007645
+}

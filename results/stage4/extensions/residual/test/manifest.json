@@ -1,0 +1,62 @@
+{
+  "protocol": "stage3-queues-cube-noise-scaled-table",
+  "backend": "mujoco",
+  "first_seed": 94000,
+  "episodes": 100,
+  "models": {
+    "group_G/seed_0": "3e0c3a1ead7272ddfdd9c0e78587fb04e68d9453e7c2c75b9315348078373f6d",
+    "group_G/seed_1": "7e78e4f828bc121e0605c7921e962f652f8fa2037198c79a11720a6c0619fcda",
+    "group_G/seed_2": "fa45d4f31b93d09decd79e89ce9f6dc4a4bf0e1a58d936befe44d6cde1ebf5da",
+    "group_plain_calibrated/seed_0": "59c54fe58d741103bb074f63f89c41e4b2fa46f584a37a43c30870fd65f7532a",
+    "group_plain_calibrated/seed_1": "a3864a32963ce331582b509829e13d7de954d8637daf5e43c69867ab439d358c",
+    "group_plain_calibrated/seed_2": "f5b341899131e5d2ca1e26e8c2124c8d7a7aee492d2d5980a71f8136dd9d22d5"
+  },
+  "settings": {
+    "episodes_per_condition": 100,
+    "hardware_trials_per_group": 5,
+    "held_out_conditions": {
+      "nominal": {
+        "obs_delay_steps": 0,
+        "act_delay_steps": 0,
+        "pos_noise_std_m": 0.0,
+        "pos_bias_xy_m": [
+          0.0,
+          0.0
+        ],
+        "friction_scale": 1.0
+      },
+      "unseen_delays": {
+        "obs_delay_steps": 4,
+        "act_delay_steps": 4,
+        "pos_noise_std_m": 0.003,
+        "pos_bias_xy_m": [
+          0.0,
+          0.0
+        ],
+        "friction_scale": 1.0
+      },
+      "sensing_bias": {
+        "obs_delay_steps": 1,
+        "act_delay_steps": 1,
+        "pos_noise_std_m": 0.005,
+        "pos_bias_xy_m": [
+          0.012,
+          -0.01
+        ],
+        "friction_scale": 1.0
+      },
+      "combined_perturbations": {
+        "obs_delay_steps": 4,
+        "act_delay_steps": 3,
+        "pos_noise_std_m": 0.005,
+        "pos_bias_xy_m": [
+          0.01,
+          -0.008
+        ],
+        "friction_scale": 0.6
+      }
+    }
+  },
+  "residual_correction_scale": 0.5,
+  "config_sha256": "a644a814b9473a3c2fd32bc5b35ff04dfad9dbd0c0d26e57a109389ab231edb3"
+}

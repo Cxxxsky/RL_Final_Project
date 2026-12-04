@@ -1,0 +1,783 @@
+From f70196e1e747fc0366251ff36cad7b18e83750a9 Mon Sep 17 00:00:00 2001
+From: Codex <codex@users.noreply.openai.com>
+Date: Fri, 4 Dec 2026 16:16:38 +0800
+Subject: [PATCH 1/2] Calibrate the Nero training servo against MuJoCo
+
+Xinzhe Du requested and directed this follow-up experiment. Calibration implementation and verification were assisted by Codex.
+---
+ scripts/calibrate_servo.py | 114 +++++++++++++++++++++++++++++++++++++
+ train/train_ppo.py         |  27 ++++++---
+ train/vector_env.py        |  37 +++++++++---
+ 3 files changed, 162 insertions(+), 16 deletions(-)
+ create mode 100644 scripts/calibrate_servo.py
+
+diff --git a/scripts/calibrate_servo.py b/scripts/calibrate_servo.py
+new file mode 100644
+index 0000000..c56249d
+--- /dev/null
++++ b/scripts/calibrate_servo.py
+@@ -0,0 +1,114 @@
++"""Fit a discrete planar servo to free-space MuJoCo and validate on held-out commands."""
++import argparse
++import csv
++import json
++from pathlib import Path
++
++import mujoco
++import numpy as np
++
++from env.nero_push_base_env import NeroPushBaseEnv
++from train.vector_env import VectorNeroPushEnv
++
++
++def setup(env, contact=False):
++    cube = np.array([.48, .06 if contact else .21], np.float32)
++    start = cube - [.075, 0] if contact else np.array([.43, -.06])
++    target = cube + [.09, 0] if contact else cube - [.08, .02]
++    env.reset(seed=1, options=dict(ee_xy=start, cube_xy=cube, target_xy=target))
++    return start, cube, target
++
++
++def fit_samples(env):
++    model, data = env._mj_model, env._mj_data
++    joints = np.array([env._ee_joint_x_qpos_adr, env._ee_joint_y_qpos_adr])
++    body = env._ee_body_id
++    rng = np.random.default_rng(85100)
++    rows = []
++    for trace in range(10):
++        setup(env)
++        commands = rng.uniform(-1, 1, (32, 2))
++        for step, command in enumerate(commands):
++            observed = data.xpos[body, :2].copy()
++            data.ctrl[:] = observed + command * env.spec.max_delta_xy - model.body_pos[body, :2]
++            for substep in range(env.spec.substeps):
++                error = data.ctrl - data.qpos[joints]
++                velocity = data.qvel[joints].copy()
++                mujoco.mj_step(model, data)
++                for axis in range(2):
++                    rows.append((trace, step, substep, axis, error[axis], velocity[axis], data.qvel[joints[axis]]))
++    return rows
++
++
++def validation(env, response):
++    out = []
++    rng = np.random.default_rng(85101)
++    profiles = {
++        "start_turn": np.repeat([[.85, 0], [0, 0], [0, -.65], [-.4, .4]], 5, axis=0),
++        "reverse_diagonal": np.repeat([[.55, .35], [-.55, -.35], [.15, -.7], [0, 0]], 5, axis=0),
++        "smooth_circle": .7 * np.column_stack([np.cos(np.linspace(0, 2 * np.pi, 30)),
++                                               np.sin(np.linspace(0, 2 * np.pi, 30))]),
++        "random_pulses": np.repeat(rng.uniform(-.85, .85, (12, 2)), 3, axis=0),
++        "push_slow": np.repeat([[.35, 0]], 14, axis=0),
++        "push_fast": np.repeat([[.8, 0]], 12, axis=0),
++        "push_stop": np.repeat([[.6, 0], [0, 0], [.5, 0]], [9, 5, 5], axis=0),
++    }
++    for name, profile in profiles.items():
++        kind = "push" if name.startswith("push_") else "free_space"
++        start, cube, target = setup(env, contact=kind == "push")
++        sims = [VectorNeroPushEnv(1), VectorNeroPushEnv(1, servo_response=response)]
++        for sim in sims:
++            sim.reset(seed=1)
++            sim.ee_xy[0], sim.cube_xy[0], sim.target_xy[0] = start, cube, target
++        for step, command in enumerate(profile, 1):
++            _, _, _, _, ref = env.step(command)
++            for label, sim in zip(("original_numpy", "calibrated_numpy"), sims):
++                sim.step(command[None])
++                ee, block = sim.ee_xy[0], sim.cube_xy[0]
++                out.append((kind, name, step, label, *command, *ref["ee_xy"], *ref["cube_xy"],
++                            *ee, *block, 1000 * np.linalg.norm(ee - ref["ee_xy"]),
++                            1000 * np.linalg.norm(block - ref["cube_xy"])))
++    return out
++
++
++def write_csv(path, header, rows):
++    with path.open("w", newline="") as stream:
++        writer = csv.writer(stream)
++        writer.writerow(header)
++        writer.writerows(rows)
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("out", type=Path)
++    args = parser.parse_args()
++    args.out.mkdir(exist_ok=True, parents=True)
++    env = NeroPushBaseEnv(backend="mujoco")
++    try:
++        rows = fit_samples(env)
++        values = np.asarray(rows)
++        gain, retention = np.linalg.lstsq(values[:, 4:6], values[:, 6], rcond=None)[0]
++        write_csv(args.out / "fit_samples.csv",
++                  ["trace", "control_step", "substep", "axis", "target_error_m", "prev_v_m_s", "next_v_m_s"], rows)
++        validated = validation(env, (gain, retention))
++        write_csv(args.out / "heldout_trajectories.csv",
++                  ["condition", "profile", "step", "training_backend", "action_x", "action_y",
++                   "ref_ee_x_m", "ref_ee_y_m", "ref_cube_x_m", "ref_cube_y_m",
++                   "ee_x_m", "ee_y_m", "cube_x_m", "cube_y_m", "ee_error_mm", "cube_error_mm"], validated)
++        result = dict(position_gain_per_s=float(gain), velocity_retention=float(retention),
++                      sim_dt=env.spec.sim_dt, fit_rows=len(rows), validation={})
++        for name in sorted({row[1] for row in validated}):
++            result["validation"][name] = {
++                label: dict(zip(("ee_rmse_mm", "cube_rmse_mm"), np.sqrt(np.mean(
++                    np.asarray([row[-2:] for row in validated if row[1] == name and row[3] == label]) ** 2,
++                    axis=0)).tolist()))
++                for label in ("original_numpy", "calibrated_numpy")
++            }
++        (args.out / "servo.json").write_text(json.dumps(result, indent=2) + "\n")
++        print(json.dumps(result, indent=2))
++    finally:
++        env.close()
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/train/train_ppo.py b/train/train_ppo.py
+index b8fc50b..a052345 100644
+--- a/train/train_ppo.py
++++ b/train/train_ppo.py
+@@ -49,6 +49,7 @@ def parse_args() -> argparse.Namespace:
+     train_cfg = cfg["training"]
+     parser = argparse.ArgumentParser(description="Train Group A PPO baseline for Nero planar pushing.")
+     parser.add_argument("--group", default="group_A", choices=["group_A"])
++    parser.add_argument("--servo-calibration", type=Path, help="Use the fitted training servo (Group F).")
+     parser.add_argument("--seeds", nargs="+", type=int, default=list(cfg["project"]["seed_list"]))
+     parser.add_argument("--num-envs", type=int, default=int(train_cfg["num_envs"]))
+     parser.add_argument("--total-env-steps", type=int, default=int(train_cfg["total_env_steps"]))
+@@ -225,7 +226,15 @@ def train_one_seed(args: argparse.Namespace, seed: int, device: torch.device, sp
+         list(actor.parameters()) + list(critic.parameters()), lr=args.learning_rate
+     )
+ 
+-    env = VectorNeroPushEnv(args.num_envs, spec=spec, seed=seed)
++    servo = None
++    group = args.group
++    if args.servo_calibration:
++        calibration = json.loads(args.servo_calibration.read_text())
++        if calibration["sim_dt"] != spec.sim_dt:
++            raise ValueError("Servo fit timestep does not match the training simulator")
++        servo = (calibration["position_gain_per_s"], calibration["velocity_retention"])
++        group = "group_F"
++    env = VectorNeroPushEnv(args.num_envs, spec=spec, seed=seed, servo_response=servo)
+     obs, _ = env.reset()
+     bc_info: Dict[str, float] = {}
+     if args.pretrain_heuristic_steps > 0:
+@@ -356,19 +365,19 @@ def train_one_seed(args: argparse.Namespace, seed: int, device: torch.device, sp
+         if args.save_interval > 0 and update % args.save_interval == 0:
+             actor.save_npz(
+                 out_dir / f"seed_{seed}_update_{update}.npz",
+-                group="group_A",
++                group=group,
+                 seed=seed,
+                 use_history=False,
+             )
+ 
+-    final_path = actor.save_npz(out_dir / f"seed_{seed}.npz", group="group_A", seed=seed, use_history=False)
++    final_path = actor.save_npz(out_dir / f"seed_{seed}.npz", group=group, seed=seed, use_history=False)
+     try:
+         checkpoint_rel = str(final_path.relative_to(PROJECT_ROOT)).replace("\\", "/")
+     except ValueError:
+         checkpoint_rel = str(final_path).replace("\\", "/")
+     eval_result = evaluate_deterministic_policy(actor, env, args.eval_episodes, seed + 10000, device)
+     summary = {
+-        "group": "group_A",
++        "group": group,
+         "seed": seed,
+         "use_history": False,
+         "use_randomization": False,
+@@ -386,6 +395,7 @@ def train_one_seed(args: argparse.Namespace, seed: int, device: torch.device, sp
+         "entropy_coef": args.entropy_coef,
+         "device": str(device),
+         "bc_warm_start": bc_info,
++        "servo_response": servo,
+         "policy_params": actor.param_count(),
+         "checkpoint": checkpoint_rel,
+         "training_episodes": total_episodes,
+@@ -448,11 +458,14 @@ def main() -> None:
+     }
+     if overrides:
+         spec = replace(spec, **overrides)
++    group = "group_F" if args.servo_calibration else args.group
++    if args.servo_calibration and Path(args.out_dir).resolve() == PROJECT_ROOT / "checkpoints" / "group_A":
++        raise ValueError("Specify a separate --out-dir for the servo experiment")
+     out_dir = Path(args.out_dir)
+     out_dir.mkdir(parents=True, exist_ok=True)
+ 
+     print("=" * 78)
+-    print(f"Stage 2 PPO | group_A | device={device} | seeds={args.seeds}")
++    print(f"Stage 2 PPO | {group} | device={device} | seeds={args.seeds}")
+     print(f"num_envs={args.num_envs} | budget={args.total_env_steps:,} steps | unroll={args.unroll_length}")
+     print(
+         f"reward: reach={spec.reach_weight}, push={spec.push_weight}, progress={spec.progress_weight}, "
+@@ -462,10 +475,10 @@ def main() -> None:
+ 
+     summaries = [train_one_seed(args, seed, device, spec) for seed in args.seeds]
+     plot_curves(summaries, out_dir)
+-    (out_dir / "group_A_summary.json").write_text(
++    (out_dir / f"{group}_summary.json").write_text(
+         json.dumps(
+             {
+-                "group": "group_A",
++                "group": group,
+                 "trained_seeds": args.seeds,
+                 "network": "CurrentMLP 8-256-256-2 (tanh)",
+                 "device": str(device),
+diff --git a/train/vector_env.py b/train/vector_env.py
+index d563c3f..1550a55 100644
+--- a/train/vector_env.py
++++ b/train/vector_env.py
+@@ -34,13 +34,20 @@ class VectorEnvInfo:
+ class VectorNeroPushEnv:
+     """Batched CPU version of the frozen nominal pushing task."""
+ 
+-    def __init__(self, num_envs: int, spec: Optional[EnvSpecConfig] = None, seed: int = 0) -> None:
++    def __init__(self, num_envs: int, spec: Optional[EnvSpecConfig] = None, seed: int = 0, *, servo_response: tuple[float, float] | None = None) -> None:
+         self.num_envs = int(num_envs)
+         self.spec = spec or load_env_spec()
+         self._rng = np.random.default_rng(seed)
+         s = self.spec
+         self.obs_dim = OBS_DIM
+         self.action_dim = 2
++        self.servo_response = servo_response
++        if servo_response is not None:
++            gain, retention = servo_response
++            if not (np.isfinite(gain) and 0 < gain * s.sim_dt < 2 * (1 + retention) and 0 <= retention < 1):
++                raise ValueError('Unstable calibrated servo response')
++            self.ee_velocity = np.zeros((self.num_envs, 2), dtype=np.float32)
++            self.ee_limits = np.asarray([s.workspace_x_bounds, s.workspace_y_bounds], dtype=np.float32).T
+ 
+         self.ee_xy = np.zeros((self.num_envs, 2), dtype=np.float32)
+         self.cube_xy = np.zeros((self.num_envs, 2), dtype=np.float32)
+@@ -105,6 +112,8 @@ class VectorNeroPushEnv:
+             return
+         ee, cube, target = self._sample_layouts(indices.size)
+         self.ee_xy[indices] = ee
++        if self.servo_response is not None:
++            self.ee_velocity[indices] = 0
+         self.cube_xy[indices] = cube
+         self.cube_vel_xy[indices] = 0.0
+         self.target_xy[indices] = target
+@@ -134,12 +143,22 @@ class VectorNeroPushEnv:
+ 
+         for _ in range(s.substeps):
+             ee_err = desired_ee_xy - self.ee_xy
+-            step_norm = np.linalg.norm(ee_err, axis=1)
+-            factor = np.where(step_norm > max_sub_step, max_sub_step / np.maximum(step_norm, 1e-8), 1.0)
+-            ee_step = ee_err * factor[:, None]
+-            prev_ee = self.ee_xy.copy()
+-            self.ee_xy = self.ee_xy + ee_step
+-            ee_vel = (self.ee_xy - prev_ee) / dt
++            if self.servo_response is None:
++                step_norm = np.linalg.norm(ee_err, axis=1)
++                factor = np.where(step_norm > max_sub_step, max_sub_step / np.maximum(step_norm, 1e-8), 1.0)
++                ee_step = ee_err * factor[:, None]
++                prev_ee = self.ee_xy.copy()
++                self.ee_xy = self.ee_xy + ee_step
++                ee_vel = (self.ee_xy - prev_ee) / dt
++            else:
++                gain, retention = self.servo_response
++                self.ee_velocity *= retention
++                self.ee_velocity += gain * ee_err
++                proposed = self.ee_xy + dt * self.ee_velocity
++                bounded = np.clip(proposed, *self.ee_limits)
++                ee_vel = (bounded - self.ee_xy) / dt
++                self.ee_velocity[bounded != proposed] = 0
++                self.ee_xy = bounded
+ 
+             rel = self.ee_xy - self.cube_xy
+             closest_on_box = np.clip(rel, -half, half)
+@@ -156,8 +175,8 @@ class VectorNeroPushEnv:
+                 rel_d = rel[idx]
+                 ax = np.abs(rel_d[:, 0]) >= np.abs(rel_d[:, 1])
+                 fallback = np.zeros_like(normal[idx])
+-                fallback[ax, 0] = np.sign(rel_d[ax, 0]) or 1.0
+-                fallback[~ax, 1] = np.sign(rel_d[~ax, 1]) or 1.0
++                fallback[ax, 0] = np.where(rel_d[ax, 0] < 0, -1.0, 1.0)
++                fallback[~ax, 1] = np.where(rel_d[~ax, 1] < 0, -1.0, 1.0)
+                 normal[idx] = fallback
+ 
+             penetration = r_tip - dist
+-- 
+2.54.0 (Apple Git-157)
+
+
+From 0e93cbebb68b4a79ac20d5afb0760221b2663008 Mon Sep 17 00:00:00 2001
+From: Codex <codex@users.noreply.openai.com>
+Date: Fri, 4 Dec 2026 16:52:57 +0800
+Subject: [PATCH 2/2] Train bounded PPO corrections to geometric Nero pushing
+
+Experiment requested by Xinzhe Du. Codex assisted implementation and validation. Reuses Stage 4 evaluation and the independent servo calibration.
+---
+ eval/held_out.py           |  96 ++++++++++++++++++++++++++++++++++
+ eval/residual_suite.py     | 104 +++++++++++++++++++++++++++++++++++++
+ eval/stage3_frames.py      |  36 +++++++++++++
+ train/residual_actions.py  |  21 ++++++++
+ train/train_ppo.py         |   4 ++
+ wrappers/core.py           |   5 +-
+ wrappers/train_ablation.py |  42 ++++++++++++---
+ 7 files changed, 298 insertions(+), 10 deletions(-)
+ create mode 100644 eval/held_out.py
+ create mode 100644 eval/residual_suite.py
+ create mode 100644 eval/stage3_frames.py
+ create mode 100644 train/residual_actions.py
+
+diff --git a/eval/held_out.py b/eval/held_out.py
+new file mode 100644
+index 0000000..3c9f423
+--- /dev/null
++++ b/eval/held_out.py
+@@ -0,0 +1,96 @@
++"""Paired held-out trials. Run with python -m eval.held_out from the repo root."""
++import argparse
++import csv
++import hashlib
++import json
++from pathlib import Path
++
++import numpy as np
++
++from env.interface_spec import DEFAULT_CONFIG_PATH, FrozenMLPPolicy, load_yaml_config
++from env.nero_push_base_env import NeroPushBaseEnv
++from eval.stage3_frames import Stage3Frames
++
++
++def run_episode(env, policy, condition, seed):
++    env.set_dynamics_scales(friction_scale=condition["friction_scale"],
++                            cube_mass_scale=condition.get("cube_mass_scale", 1.0))
++    clean, info = env.reset(seed=seed)
++    frames = Stage3Frames(condition, seed, policy)
++    issued = np.zeros(2, np.float32)
++    initial = info["cube_xy"].copy()
++    path = [initial]
++    for step in range(env.spec.max_episode_steps):
++        observation = frames.observe(clean, issued, first=(step == 0))
++        issued = policy.act(observation)
++        if issued.shape != (2,) or not np.isfinite(issued).all():
++            raise ValueError("Invalid action from frozen policy")
++        clean, _, done, timeout, info = env.step(frames.execute(issued))
++        path.append(info["cube_xy"].copy())
++        if done or timeout:
++            break
++    first = info["first_success_step"]
++    return dict(success=int(first is not None), error_m=info["final_position_error"],
++                first_hit_s=None if first is None else first * env.spec.control_dt,
++                start_x=float(initial[0]), start_y=float(initial[1]),
++                target_x=float(info["target_xy"][0]), target_y=float(info["target_xy"][1])), path
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--models", type=Path, nargs="+", required=True)
++    parser.add_argument("--out", type=Path, required=True)
++    parser.add_argument("--episodes", type=int)
++    parser.add_argument("--backend", choices=["numpy", "mujoco"], default="numpy")
++    parser.add_argument("--first-seed", type=int, default=50000)
++    args = parser.parse_args()
++    cfg = load_yaml_config()["evaluation"]
++    count = cfg["episodes_per_condition"] if args.episodes is None else args.episodes
++    if count < 1 or args.first_seed < 0:
++        parser.error("Invalid episode count or seed")
++    args.out.mkdir(exist_ok=True, parents=True)
++    trials, summaries, failures, models = [], [], {}, {}
++    env = NeroPushBaseEnv(backend=args.backend)
++    try:
++        for model in args.models:
++            policy = FrozenMLPPolicy.from_npz(model)
++            key = f"{policy.group}/seed_{policy.seed}"
++            if key in models:
++                raise ValueError(f"Duplicate model: {key}")
++            models[key] = hashlib.sha256(model.read_bytes()).hexdigest()
++            for condition, settings in cfg["held_out_conditions"].items():
++                rows = []
++                for seed in range(args.first_seed, args.first_seed + count):
++                    result, positions = run_episode(env, policy, settings, seed)
++                    row = dict(group=policy.group, training_seed=policy.seed, condition=condition,
++                               layout_seed=seed, **result)
++                    rows.append(row)
++                    if not row["success"]:
++                        failure_key = f"{key}/{condition}"
++                        if failure_key not in failures:
++                            failures[failure_key] = dict(layout_seed=seed, target=[row["target_x"], row["target_y"]],
++                                                         cube_xy=np.asarray(positions).tolist())
++                trials.extend(rows)
++                times = [r["first_hit_s"] for r in rows if r["success"]]
++                summaries.append(dict(group=policy.group, training_seed=policy.seed, condition=condition,
++                                      episodes=count, success_rate=len(times) / count,
++                                      mean_final_error_m=np.mean([r["error_m"] for r in rows]),
++                                      mean_first_hit_s_success_only=np.mean(times) if times else None))
++    finally:
++        env.close()
++    # Write complete tables only. Record settings/hashes for reproducibility.
++    for name, rows in (("episodes", trials), ("summary", summaries)):
++        with (args.out / f"{name}.csv").open("w", newline="") as stream:
++            writer = csv.DictWriter(stream, fieldnames=rows[0].keys())
++            writer.writeheader()
++            writer.writerows(rows)
++    manifest = dict(protocol="stage3-queues-cube-noise-seed3", backend=args.backend, first_seed=args.first_seed, episodes=count,
++                    config_sha256=hashlib.sha256(DEFAULT_CONFIG_PATH.read_bytes()).hexdigest(),
++                    settings=cfg, models=models)
++    (args.out / "manifest.json").write_text(json.dumps(manifest, indent=2))
++    (args.out / "example_failures.json").write_text(json.dumps(failures))
++    print(f"Saved {len(trials)} episodes from {len(models)} models to {args.out}")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/eval/residual_suite.py b/eval/residual_suite.py
+new file mode 100644
+index 0000000..5928b0a
+--- /dev/null
++++ b/eval/residual_suite.py
+@@ -0,0 +1,104 @@
++"""Evaluate plain and residual policies with the same held-out Stage 4 conditions."""
++import argparse
++import csv
++import hashlib
++import json
++from dataclasses import dataclass
++from pathlib import Path
++
++import numpy as np
++
++from env.interface_spec import DEFAULT_CONFIG_PATH, FrozenMLPPolicy, load_yaml_config
++from env.nero_push_base_env import NeroPushBaseEnv
++from eval.held_out import run_episode
++from train.residual_actions import (CORRECTION_SCALE, GEOMETRY_GROUP, RESIDUAL_GROUP,
++                                    compose_residual, geometric_action)
++
++
++@dataclass
++class GeometricPolicy:
++    group = GEOMETRY_GROUP
++    seed = "none"
++    use_history = False
++
++    def act(self, obs):
++        return geometric_action(obs)
++
++
++@dataclass
++class ResidualPolicy:
++    policy: FrozenMLPPolicy
++    use_history: bool = True
++    history_len: int = 5
++
++    @property
++    def group(self):
++        return self.policy.group
++
++    @property
++    def seed(self):
++        return self.policy.seed
++
++    def act(self, obs):
++        return compose_residual(obs, self.policy.act(obs))
++
++
++def write_rows(path, rows):
++    with path.open("w", newline="") as stream:
++        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
++        writer.writeheader()
++        writer.writerows(rows)
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("models", nargs="+", type=Path)
++    parser.add_argument("--out", type=Path, required=True)
++    parser.add_argument("--first-seed", type=int, default=94000)
++    parser.add_argument("--episodes", type=int, default=100)
++    args = parser.parse_args()
++    assert args.episodes > 0 and args.first_seed >= 0
++    args.out.mkdir(parents=True, exist_ok=True)
++    cfg = load_yaml_config()["evaluation"]
++    policies, models = [GeometricPolicy()], {}
++    for path in args.models:
++        model = FrozenMLPPolicy.from_npz(path)
++        key = f"{model.group}/seed_{model.seed}"
++        if key in models:
++            raise ValueError(f"Duplicate policy: {key}")
++        models[key] = hashlib.sha256(path.read_bytes()).hexdigest()
++        if model.group == RESIDUAL_GROUP:
++            if not model.use_history:
++                raise ValueError(f"{key} must have a history input")
++            model = ResidualPolicy(model, history_len=model.history_len)
++        policies.append(model)
++    env = NeroPushBaseEnv(backend="mujoco")
++    trials, summary = [], []
++    try:
++        for model in policies:
++            for condition, settings in cfg["held_out_conditions"].items():
++                outcomes = []
++                for layout in range(args.first_seed, args.first_seed + args.episodes):
++                    result, _ = run_episode(env, model, settings, layout)
++                    outcomes.append(dict(group=model.group, training_seed=model.seed,
++                                         condition=condition, layout_seed=layout, **result))
++                times = [r["first_hit_s"] for r in outcomes if r["success"]]
++                summary.append(dict(group=model.group, training_seed=model.seed, condition=condition,
++                                    episodes=len(outcomes), success_rate=len(times) / len(outcomes),
++                                    mean_final_error_m=np.mean([r["error_m"] for r in outcomes]),
++                                    mean_first_hit_s_success_only=np.mean(times) if times else None))
++                trials.extend(outcomes)
++            print(f"Evaluated {model.group} seed {model.seed}", flush=True)
++    finally:
++        env.close()
++    write_rows(args.out / "episodes.csv", trials)
++    write_rows(args.out / "summary.csv", summary)
++    manifest = dict(protocol="stage3-queues-cube-noise-seed3", backend="mujoco",
++                    first_seed=args.first_seed, episodes=args.episodes, models=models, settings=cfg,
++                    residual_correction_scale=CORRECTION_SCALE,
++                    config_sha256=hashlib.sha256(DEFAULT_CONFIG_PATH.read_bytes()).hexdigest())
++    (args.out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/eval/stage3_frames.py b/eval/stage3_frames.py
+new file mode 100644
+index 0000000..1562adb
+--- /dev/null
++++ b/eval/stage3_frames.py
+@@ -0,0 +1,36 @@
++"""Stage 3 sensing/actuation for the scalar NumPy and MuJoCo evaluation envs."""
++import numpy as np
++
++from wrappers.core import ActionQueue, HistoryStack, ObservationBuffer
++
++
++class Stage3Frames:
++    def __init__(self, condition, seed, policy):
++        self.condition = condition
++        self.rng = np.random.default_rng(np.random.SeedSequence([seed, 3]))
++        self.sensor = ObservationBuffer(1, condition["obs_delay_steps"])
++        self.actuator = ActionQueue(1, condition["act_delay_steps"])
++        self.history = HistoryStack(1, policy.history_len) if policy.use_history else None
++
++    def observe(self, clean, previous_sent, *, first=False):
++        frame = np.asarray(clean, np.float32).reshape(1, 8).copy()
++        bias = np.asarray(self.condition["pos_bias_xy_m"], np.float32).reshape(1, 2).copy()
++        sigma = np.float32(self.condition["pos_noise_std_m"])
++        if sigma:
++            bias += (self.rng.normal(size=(1, 2)) * sigma).astype(np.float32)
++        frame[:, 2:4] += bias
++        frame[:, 4:6] -= bias
++        frame[:, 6:8] = previous_sent
++        if first:
++            self.sensor.reset(frame)
++            self.actuator.reset()
++            stacked = self.history.reset(frame) if self.history else frame
++        else:
++            delayed = self.sensor.push(frame, self.condition["obs_delay_steps"])
++            delayed[:, 6:8] = previous_sent
++            stacked = self.history.push(delayed) if self.history else delayed
++        return stacked[0]
++
++    def execute(self, sent):
++        cmd = np.clip(np.asarray(sent, np.float32).reshape(1, 2), -1, 1)
++        return self.actuator.push(cmd, self.condition["act_delay_steps"])[0]
+diff --git a/train/residual_actions.py b/train/residual_actions.py
+new file mode 100644
+index 0000000..f18a25b
+--- /dev/null
++++ b/train/residual_actions.py
+@@ -0,0 +1,21 @@
++"""Use PPO's bounded output as an optional correction to geometric pushing."""
++import numpy as np
++
++from env.interface_spec import OBS_DIM
++from train.heuristic import heuristic_actions
++
++RESIDUAL_GROUP = "group_G"
++MATCHED_GROUP = "group_plain_calibrated"
++GEOMETRY_GROUP = "group_geometry"
++CORRECTION_SCALE = 0.5
++
++
++def geometric_action(observations):
++    """Use the newest sensor frame, with support for scalar and batched policies."""
++    obs = np.asarray(observations, dtype=np.float32)
++    return heuristic_actions(np.atleast_2d(obs)[..., -OBS_DIM:]).reshape((*obs.shape[:-1], 2))
++
++
++def compose_residual(observations, correction):
++    """Apply at most half a normalized step per axis, then bound the sent action."""
++    return np.clip(geometric_action(observations) + CORRECTION_SCALE * correction, -1.0, 1.0)
+diff --git a/train/train_ppo.py b/train/train_ppo.py
+index a052345..0089f65 100644
+--- a/train/train_ppo.py
++++ b/train/train_ppo.py
+@@ -141,6 +141,8 @@ def evaluate_deterministic_policy(
+     num_episodes: int,
+     seed: int,
+     device: torch.device,
++    *,
++    transform_action=None,
+ ) -> Dict[str, float]:
+     """Closed-loop deterministic evaluation of the exported action mean."""
+     obs, _ = env.reset(seed=seed)
+@@ -153,6 +155,8 @@ def evaluate_deterministic_policy(
+         obs_t = torch.as_tensor(obs, dtype=torch.float32, device=device)
+         with torch.no_grad():
+             action = actor(obs_t).cpu().numpy()
++        if transform_action is not None:
++            action = transform_action(obs, action)
+         obs, _, done, info = env.step(action)
+         idx = np.flatnonzero(done > 0)
+         if idx.size:
+diff --git a/wrappers/core.py b/wrappers/core.py
+index b2fb982..900a526 100644
+--- a/wrappers/core.py
++++ b/wrappers/core.py
+@@ -136,13 +136,14 @@ class VectorNeroWrapper:
+     def __init__(self, num_envs: int, spec: EnvSpecConfig | None = None, seed: int = 0,
+                  use_history: bool = False, use_randomization: bool = False,
+                  config: Mapping[str, Any] | None = None,
+-                 condition: Mapping[str, Any] | str | None = None) -> None:
++                 condition: Mapping[str, Any] | str | None = None,
++                 *, servo_response: tuple[float, float] | None = None) -> None:
+         self.config = dict(load_yaml_config() if config is None else config)
+         self.use_history, self.use_randomization = bool(use_history), bool(use_randomization)
+         self.num_envs = int(num_envs)
+         if self.num_envs <= 0:
+             raise ValueError("num_envs must be positive")
+-        self.env = VectorNeroPushEnv(self.num_envs, spec=spec, seed=seed)
++        self.env = VectorNeroPushEnv(self.num_envs, spec=spec, seed=seed, servo_response=servo_response)
+         self.base_env, self.spec = self.env, self.env.spec
+         self.history_len = int(self.config["network"]["history_len"])
+         self.obs_dim = OBS_DIM * (self.history_len if self.use_history else 1)
+diff --git a/wrappers/train_ablation.py b/wrappers/train_ablation.py
+index 6bd7007..94ca5dd 100644
+--- a/wrappers/train_ablation.py
++++ b/wrappers/train_ablation.py
+@@ -36,6 +36,7 @@ from env.interface_spec import DEFAULT_CONFIG_PATH, OBS_DIM, FrozenMLPPolicy, lo
+ from train.networks import CriticNetwork, build_actor
+ from train.train_ppo import compute_gae, evaluate_deterministic_policy, resolve_device
+ from wrappers.core import VectorNeroWrapper
++from train.residual_actions import CORRECTION_SCALE, MATCHED_GROUP, RESIDUAL_GROUP, compose_residual
+ 
+ 
+ def parse_args() -> argparse.Namespace:
+@@ -43,7 +44,8 @@ def parse_args() -> argparse.Namespace:
+     t = cfg["training"]
+     parser = argparse.ArgumentParser(description="Train controlled Stage 3 Group B/C/D PPO ablations.")
+     parser.add_argument("--groups", nargs="+", default=["group_B", "group_C", "group_D"],
+-                        choices=["group_B", "group_C", "group_D"])
++                        choices=["group_B", "group_C", "group_D", MATCHED_GROUP, RESIDUAL_GROUP])
++    parser.add_argument("--servo-calibration", type=Path)
+     parser.add_argument("--seeds", nargs="+", type=int, default=list(cfg["project"]["seed_list"]))
+     parser.add_argument("--num-envs", type=int, default=int(t["num_envs"]))
+     parser.add_argument("--total-env-steps", type=int, default=int(t["total_env_steps"]))
+@@ -69,6 +71,11 @@ def parse_args() -> argparse.Namespace:
+     parser.add_argument("--skip-completed", action="store_true",
+                         help="Reuse only checkpoints whose metadata, budget, config and curves match this run.")
+     args = parser.parse_args()
++    experimental = {MATCHED_GROUP, RESIDUAL_GROUP}
++    if bool(set(args.groups) & experimental) != bool(args.servo_calibration):
++        parser.error("The matched and residual groups require --servo-calibration")
++    if args.servo_calibration and not set(args.groups) <= experimental:
++        parser.error("Keep the original B/C/D runs separate from the calibrated experiment")
+     positive = ("num_envs", "total_env_steps", "unroll_length", "num_minibatches", "update_epochs",
+                 "eval_episodes", "torch_threads")
+     for name in positive:
+@@ -87,11 +94,13 @@ def config_hash() -> str:
+     return hashlib.sha256(DEFAULT_CONFIG_PATH.read_bytes()).hexdigest()
+ 
+ 
+-def source_provenance() -> Dict[str, Dict[str, str]]:
++def source_provenance(include_residual=False) -> Dict[str, Dict[str, str]]:
+     """Record exact sources and a code digest insensitive to comments/docstrings."""
+     files = ("wrappers/core.py", "wrappers/train_ablation.py", "train/vector_env.py",
+              "train/networks.py", "train/train_ppo.py", "env/interface_spec.py",
+              "env/nero_push_base_env.py")
++    if include_residual:
++        files += ("train/residual_actions.py", "train/heuristic.py")
+     result = {}
+     for relative in files:
+         raw = (PROJECT_ROOT / relative).read_bytes()
+@@ -111,7 +120,7 @@ def source_provenance() -> Dict[str, Dict[str, str]]:
+ def training_config(args: argparse.Namespace, cfg: Dict[str, Any], spec: Any, group: str) -> Dict[str, Any]:
+     rollout = args.num_envs * args.unroll_length
+     use_history = bool(cfg["ablation_groups"][group]["use_history"])
+-    return {
++    config = {
+         "requested_env_steps": args.total_env_steps,
+         "executed_env_steps": math.ceil(args.total_env_steps / rollout) * rollout,
+         "updates": math.ceil(args.total_env_steps / rollout),
+@@ -130,6 +139,10 @@ def training_config(args: argparse.Namespace, cfg: Dict[str, Any], spec: Any, gr
+                            ("reach_weight", "push_weight", "progress_weight", "action_reg_weight", "success_bonus")},
+         "eval_episodes": args.eval_episodes,
+     }
++    if getattr(args, "servo_response", None) is not None:
++        config.update(servo_response=list(args.servo_response),
++                      correction_scale=CORRECTION_SCALE if group == RESIDUAL_GROUP else None)
++    return config
+ 
+ 
+ def run_fingerprint(args: argparse.Namespace, group: str, seed: int, cfg: Dict[str, Any], spec: Any) -> str:
+@@ -212,6 +225,7 @@ def train_one_seed(args: argparse.Namespace, seed: int, device: torch.device, sp
+     obs_dim = OBS_DIM * (int(cfg["network"]["history_len"]) if use_history else 1)
+     hidden_dims = tuple(cfg["network"]["history_mlp_hidden" if use_history else "current_mlp_hidden"])
+     actor = build_actor(use_history=use_history, hidden_dims=hidden_dims, init_log_std=args.init_log_std).to(device)
++    action_transform = compose_residual if group == RESIDUAL_GROUP else None
+     critic = CriticNetwork(obs_dim, hidden_dims=(256, 256)).to(device)
+     optimizer = torch.optim.Adam(
+         list(actor.parameters()) + list(critic.parameters()), lr=args.learning_rate
+@@ -219,7 +233,7 @@ def train_one_seed(args: argparse.Namespace, seed: int, device: torch.device, sp
+ 
+     env = VectorNeroWrapper(
+         args.num_envs, spec=spec, seed=seed, use_history=use_history,
+-        use_randomization=use_randomization, config=cfg,
++        use_randomization=use_randomization, config=cfg, servo_response=args.servo_response,
+     )
+     obs, _ = env.reset()
+     bc_info: Dict[str, float] = {}  # Frozen Group A used no BC; neither do B/C/D.
+@@ -254,6 +268,8 @@ def train_one_seed(args: argparse.Namespace, seed: int, device: torch.device, sp
+                 action, log_prob, _, raw_action = actor.sample(obs_t)
+                 value = critic(obs_t)
+             cpu_action = action.cpu().numpy()
++            if action_transform is not None:
++                cpu_action = action_transform(obs, cpu_action)
+             next_obs, reward, done, info = env.step(cpu_action)
+ 
+             obs_buf[t] = obs_t
+@@ -364,11 +380,13 @@ def train_one_seed(args: argparse.Namespace, seed: int, device: torch.device, sp
+     # Independent evaluators keep nominal performance comparable to frozen Group A.
+     nominal_env = VectorNeroWrapper(
+         args.num_envs, spec=spec, seed=seed, use_history=use_history,
+-        use_randomization=False, config=cfg, condition="nominal",
++        use_randomization=False, config=cfg, condition="nominal", servo_response=args.servo_response,
+     )
+-    eval_result = evaluate_deterministic_policy(actor, nominal_env, args.eval_episodes, seed + 10000, device)
++    eval_result = evaluate_deterministic_policy(actor, nominal_env, args.eval_episodes, seed + 10000, device,
++                                                transform_action=action_transform)
+     nominal_env.close()
+-    training_eval = evaluate_deterministic_policy(actor, env, args.eval_episodes, seed + 10000, device)
++    training_eval = evaluate_deterministic_policy(actor, env, args.eval_episodes, seed + 10000, device,
++                                                  transform_action=action_transform)
+     env.close()
+     summary = {
+         "group": group,
+@@ -457,13 +475,21 @@ def write_group_summary(summaries: List[Dict[str, Any]], out_dir: Path, group: s
+ 
+ def main() -> None:
+     args = parse_args()
+-    args.training_source_provenance = source_provenance()
++    args.training_source_provenance = source_provenance(include_residual=bool(args.servo_calibration))
+     torch.set_num_threads(args.torch_threads)
+     torch.set_num_interop_threads(1)
+     # Keep PyTorch's baseline precision defaults; record them in each summary.
+     device = resolve_device(args.device)
+     cfg = load_yaml_config(DEFAULT_CONFIG_PATH)
+     spec = load_env_spec(DEFAULT_CONFIG_PATH)
++    args.servo_response = None
++    if args.servo_calibration:
++        fitted = json.loads(args.servo_calibration.read_text())
++        if fitted["sim_dt"] != spec.sim_dt:
++            raise ValueError("Servo fit timestep does not match the training simulator")
++        args.servo_response = (fitted["position_gain_per_s"], fitted["velocity_retention"])
++        for group in (MATCHED_GROUP, RESIDUAL_GROUP):
++            cfg["ablation_groups"][group] = dict(cfg["ablation_groups"]["group_D"])
+     print(f"Stage 3 PPO | groups={args.groups} | seeds={args.seeds} | device={device} | threads={args.torch_threads}", flush=True)
+     print(f"No BC | unchanged shared reward | config_sha256={config_hash()}", flush=True)
+     for group in args.groups:
+-- 
+2.54.0 (Apple Git-157)
+

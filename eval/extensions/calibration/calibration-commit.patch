@@ -1,0 +1,300 @@
+From f70196e1e747fc0366251ff36cad7b18e83750a9 Mon Sep 17 00:00:00 2001
+From: Codex <codex@users.noreply.openai.com>
+Date: Fri, 4 Dec 2026 16:16:38 +0800
+Subject: [PATCH] Calibrate the Nero training servo against MuJoCo
+
+Xinzhe Du requested and directed this follow-up experiment. Calibration implementation and verification were assisted by Codex.
+---
+ scripts/calibrate_servo.py | 114 +++++++++++++++++++++++++++++++++++++
+ train/train_ppo.py         |  27 ++++++---
+ train/vector_env.py        |  37 +++++++++---
+ 3 files changed, 162 insertions(+), 16 deletions(-)
+ create mode 100644 scripts/calibrate_servo.py
+
+diff --git a/scripts/calibrate_servo.py b/scripts/calibrate_servo.py
+new file mode 100644
+index 0000000..c56249d
+--- /dev/null
++++ b/scripts/calibrate_servo.py
+@@ -0,0 +1,114 @@
++"""Fit a discrete planar servo to free-space MuJoCo and validate on held-out commands."""
++import argparse
++import csv
++import json
++from pathlib import Path
++
++import mujoco
++import numpy as np
++
++from env.nero_push_base_env import NeroPushBaseEnv
++from train.vector_env import VectorNeroPushEnv
++
++
++def setup(env, contact=False):
++    cube = np.array([.48, .06 if contact else .21], np.float32)
++    start = cube - [.075, 0] if contact else np.array([.43, -.06])
++    target = cube + [.09, 0] if contact else cube - [.08, .02]
++    env.reset(seed=1, options=dict(ee_xy=start, cube_xy=cube, target_xy=target))
++    return start, cube, target
++
++
++def fit_samples(env):
++    model, data = env._mj_model, env._mj_data
++    joints = np.array([env._ee_joint_x_qpos_adr, env._ee_joint_y_qpos_adr])
++    body = env._ee_body_id
++    rng = np.random.default_rng(85100)
++    rows = []
++    for trace in range(10):
++        setup(env)
++        commands = rng.uniform(-1, 1, (32, 2))
++        for step, command in enumerate(commands):
++            observed = data.xpos[body, :2].copy()
++            data.ctrl[:] = observed + command * env.spec.max_delta_xy - model.body_pos[body, :2]
++            for substep in range(env.spec.substeps):
++                error = data.ctrl - data.qpos[joints]
++                velocity = data.qvel[joints].copy()
++                mujoco.mj_step(model, data)
++                for axis in range(2):
++                    rows.append((trace, step, substep, axis, error[axis], velocity[axis], data.qvel[joints[axis]]))
++    return rows
++
++
++def validation(env, response):
++    out = []
++    rng = np.random.default_rng(85101)
++    profiles = {
++        "start_turn": np.repeat([[.85, 0], [0, 0], [0, -.65], [-.4, .4]], 5, axis=0),
++        "reverse_diagonal": np.repeat([[.55, .35], [-.55, -.35], [.15, -.7], [0, 0]], 5, axis=0),
++        "smooth_circle": .7 * np.column_stack([np.cos(np.linspace(0, 2 * np.pi, 30)),
++                                               np.sin(np.linspace(0, 2 * np.pi, 30))]),
++        "random_pulses": np.repeat(rng.uniform(-.85, .85, (12, 2)), 3, axis=0),
++        "push_slow": np.repeat([[.35, 0]], 14, axis=0),
++        "push_fast": np.repeat([[.8, 0]], 12, axis=0),
++        "push_stop": np.repeat([[.6, 0], [0, 0], [.5, 0]], [9, 5, 5], axis=0),
++    }
++    for name, profile in profiles.items():
++        kind = "push" if name.startswith("push_") else "free_space"
++        start, cube, target = setup(env, contact=kind == "push")
++        sims = [VectorNeroPushEnv(1), VectorNeroPushEnv(1, servo_response=response)]
++        for sim in sims:
++            sim.reset(seed=1)
++            sim.ee_xy[0], sim.cube_xy[0], sim.target_xy[0] = start, cube, target
++        for step, command in enumerate(profile, 1):
++            _, _, _, _, ref = env.step(command)
++            for label, sim in zip(("original_numpy", "calibrated_numpy"), sims):
++                sim.step(command[None])
++                ee, block = sim.ee_xy[0], sim.cube_xy[0]
++                out.append((kind, name, step, label, *command, *ref["ee_xy"], *ref["cube_xy"],
++                            *ee, *block, 1000 * np.linalg.norm(ee - ref["ee_xy"]),
++                            1000 * np.linalg.norm(block - ref["cube_xy"])))
++    return out
++
++
++def write_csv(path, header, rows):
++    with path.open("w", newline="") as stream:
++        writer = csv.writer(stream)
++        writer.writerow(header)
++        writer.writerows(rows)
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("out", type=Path)
++    args = parser.parse_args()
++    args.out.mkdir(exist_ok=True, parents=True)
++    env = NeroPushBaseEnv(backend="mujoco")
++    try:
++        rows = fit_samples(env)
++        values = np.asarray(rows)
++        gain, retention = np.linalg.lstsq(values[:, 4:6], values[:, 6], rcond=None)[0]
++        write_csv(args.out / "fit_samples.csv",
++                  ["trace", "control_step", "substep", "axis", "target_error_m", "prev_v_m_s", "next_v_m_s"], rows)
++        validated = validation(env, (gain, retention))
++        write_csv(args.out / "heldout_trajectories.csv",
++                  ["condition", "profile", "step", "training_backend", "action_x", "action_y",
++                   "ref_ee_x_m", "ref_ee_y_m", "ref_cube_x_m", "ref_cube_y_m",
++                   "ee_x_m", "ee_y_m", "cube_x_m", "cube_y_m", "ee_error_mm", "cube_error_mm"], validated)
++        result = dict(position_gain_per_s=float(gain), velocity_retention=float(retention),
++                      sim_dt=env.spec.sim_dt, fit_rows=len(rows), validation={})
++        for name in sorted({row[1] for row in validated}):
++            result["validation"][name] = {
++                label: dict(zip(("ee_rmse_mm", "cube_rmse_mm"), np.sqrt(np.mean(
++                    np.asarray([row[-2:] for row in validated if row[1] == name and row[3] == label]) ** 2,
++                    axis=0)).tolist()))
++                for label in ("original_numpy", "calibrated_numpy")
++            }
++        (args.out / "servo.json").write_text(json.dumps(result, indent=2) + "\n")
++        print(json.dumps(result, indent=2))
++    finally:
++        env.close()
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/train/train_ppo.py b/train/train_ppo.py
+index b8fc50b..a052345 100644
+--- a/train/train_ppo.py
++++ b/train/train_ppo.py
+@@ -49,6 +49,7 @@ def parse_args() -> argparse.Namespace:
+     train_cfg = cfg["training"]
+     parser = argparse.ArgumentParser(description="Train Group A PPO baseline for Nero planar pushing.")
+     parser.add_argument("--group", default="group_A", choices=["group_A"])
++    parser.add_argument("--servo-calibration", type=Path, help="Use the fitted training servo (Group F).")
+     parser.add_argument("--seeds", nargs="+", type=int, default=list(cfg["project"]["seed_list"]))
+     parser.add_argument("--num-envs", type=int, default=int(train_cfg["num_envs"]))
+     parser.add_argument("--total-env-steps", type=int, default=int(train_cfg["total_env_steps"]))
+@@ -225,7 +226,15 @@ def train_one_seed(args: argparse.Namespace, seed: int, device: torch.device, sp
+         list(actor.parameters()) + list(critic.parameters()), lr=args.learning_rate
+     )
+ 
+-    env = VectorNeroPushEnv(args.num_envs, spec=spec, seed=seed)
++    servo = None
++    group = args.group
++    if args.servo_calibration:
++        calibration = json.loads(args.servo_calibration.read_text())
++        if calibration["sim_dt"] != spec.sim_dt:
++            raise ValueError("Servo fit timestep does not match the training simulator")
++        servo = (calibration["position_gain_per_s"], calibration["velocity_retention"])
++        group = "group_F"
++    env = VectorNeroPushEnv(args.num_envs, spec=spec, seed=seed, servo_response=servo)
+     obs, _ = env.reset()
+     bc_info: Dict[str, float] = {}
+     if args.pretrain_heuristic_steps > 0:
+@@ -356,19 +365,19 @@ def train_one_seed(args: argparse.Namespace, seed: int, device: torch.device, sp
+         if args.save_interval > 0 and update % args.save_interval == 0:
+             actor.save_npz(
+                 out_dir / f"seed_{seed}_update_{update}.npz",
+-                group="group_A",
++                group=group,
+                 seed=seed,
+                 use_history=False,
+             )
+ 
+-    final_path = actor.save_npz(out_dir / f"seed_{seed}.npz", group="group_A", seed=seed, use_history=False)
++    final_path = actor.save_npz(out_dir / f"seed_{seed}.npz", group=group, seed=seed, use_history=False)
+     try:
+         checkpoint_rel = str(final_path.relative_to(PROJECT_ROOT)).replace("\\", "/")
+     except ValueError:
+         checkpoint_rel = str(final_path).replace("\\", "/")
+     eval_result = evaluate_deterministic_policy(actor, env, args.eval_episodes, seed + 10000, device)
+     summary = {
+-        "group": "group_A",
++        "group": group,
+         "seed": seed,
+         "use_history": False,
+         "use_randomization": False,
+@@ -386,6 +395,7 @@ def train_one_seed(args: argparse.Namespace, seed: int, device: torch.device, sp
+         "entropy_coef": args.entropy_coef,
+         "device": str(device),
+         "bc_warm_start": bc_info,
++        "servo_response": servo,
+         "policy_params": actor.param_count(),
+         "checkpoint": checkpoint_rel,
+         "training_episodes": total_episodes,
+@@ -448,11 +458,14 @@ def main() -> None:
+     }
+     if overrides:
+         spec = replace(spec, **overrides)
++    group = "group_F" if args.servo_calibration else args.group
++    if args.servo_calibration and Path(args.out_dir).resolve() == PROJECT_ROOT / "checkpoints" / "group_A":
++        raise ValueError("Specify a separate --out-dir for the servo experiment")
+     out_dir = Path(args.out_dir)
+     out_dir.mkdir(parents=True, exist_ok=True)
+ 
+     print("=" * 78)
+-    print(f"Stage 2 PPO | group_A | device={device} | seeds={args.seeds}")
++    print(f"Stage 2 PPO | {group} | device={device} | seeds={args.seeds}")
+     print(f"num_envs={args.num_envs} | budget={args.total_env_steps:,} steps | unroll={args.unroll_length}")
+     print(
+         f"reward: reach={spec.reach_weight}, push={spec.push_weight}, progress={spec.progress_weight}, "
+@@ -462,10 +475,10 @@ def main() -> None:
+ 
+     summaries = [train_one_seed(args, seed, device, spec) for seed in args.seeds]
+     plot_curves(summaries, out_dir)
+-    (out_dir / "group_A_summary.json").write_text(
++    (out_dir / f"{group}_summary.json").write_text(
+         json.dumps(
+             {
+-                "group": "group_A",
++                "group": group,
+                 "trained_seeds": args.seeds,
+                 "network": "CurrentMLP 8-256-256-2 (tanh)",
+                 "device": str(device),
+diff --git a/train/vector_env.py b/train/vector_env.py
+index d563c3f..1550a55 100644
+--- a/train/vector_env.py
++++ b/train/vector_env.py
+@@ -34,13 +34,20 @@ class VectorEnvInfo:
+ class VectorNeroPushEnv:
+     """Batched CPU version of the frozen nominal pushing task."""
+ 
+-    def __init__(self, num_envs: int, spec: Optional[EnvSpecConfig] = None, seed: int = 0) -> None:
++    def __init__(self, num_envs: int, spec: Optional[EnvSpecConfig] = None, seed: int = 0, *, servo_response: tuple[float, float] | None = None) -> None:
+         self.num_envs = int(num_envs)
+         self.spec = spec or load_env_spec()
+         self._rng = np.random.default_rng(seed)
+         s = self.spec
+         self.obs_dim = OBS_DIM
+         self.action_dim = 2
++        self.servo_response = servo_response
++        if servo_response is not None:
++            gain, retention = servo_response
++            if not (np.isfinite(gain) and 0 < gain * s.sim_dt < 2 * (1 + retention) and 0 <= retention < 1):
++                raise ValueError('Unstable calibrated servo response')
++            self.ee_velocity = np.zeros((self.num_envs, 2), dtype=np.float32)
++            self.ee_limits = np.asarray([s.workspace_x_bounds, s.workspace_y_bounds], dtype=np.float32).T
+ 
+         self.ee_xy = np.zeros((self.num_envs, 2), dtype=np.float32)
+         self.cube_xy = np.zeros((self.num_envs, 2), dtype=np.float32)
+@@ -105,6 +112,8 @@ class VectorNeroPushEnv:
+             return
+         ee, cube, target = self._sample_layouts(indices.size)
+         self.ee_xy[indices] = ee
++        if self.servo_response is not None:
++            self.ee_velocity[indices] = 0
+         self.cube_xy[indices] = cube
+         self.cube_vel_xy[indices] = 0.0
+         self.target_xy[indices] = target
+@@ -134,12 +143,22 @@ class VectorNeroPushEnv:
+ 
+         for _ in range(s.substeps):
+             ee_err = desired_ee_xy - self.ee_xy
+-            step_norm = np.linalg.norm(ee_err, axis=1)
+-            factor = np.where(step_norm > max_sub_step, max_sub_step / np.maximum(step_norm, 1e-8), 1.0)
+-            ee_step = ee_err * factor[:, None]
+-            prev_ee = self.ee_xy.copy()
+-            self.ee_xy = self.ee_xy + ee_step
+-            ee_vel = (self.ee_xy - prev_ee) / dt
++            if self.servo_response is None:
++                step_norm = np.linalg.norm(ee_err, axis=1)
++                factor = np.where(step_norm > max_sub_step, max_sub_step / np.maximum(step_norm, 1e-8), 1.0)
++                ee_step = ee_err * factor[:, None]
++                prev_ee = self.ee_xy.copy()
++                self.ee_xy = self.ee_xy + ee_step
++                ee_vel = (self.ee_xy - prev_ee) / dt
++            else:
++                gain, retention = self.servo_response
++                self.ee_velocity *= retention
++                self.ee_velocity += gain * ee_err
++                proposed = self.ee_xy + dt * self.ee_velocity
++                bounded = np.clip(proposed, *self.ee_limits)
++                ee_vel = (bounded - self.ee_xy) / dt
++                self.ee_velocity[bounded != proposed] = 0
++                self.ee_xy = bounded
+ 
+             rel = self.ee_xy - self.cube_xy
+             closest_on_box = np.clip(rel, -half, half)
+@@ -156,8 +175,8 @@ class VectorNeroPushEnv:
+                 rel_d = rel[idx]
+                 ax = np.abs(rel_d[:, 0]) >= np.abs(rel_d[:, 1])
+                 fallback = np.zeros_like(normal[idx])
+-                fallback[ax, 0] = np.sign(rel_d[ax, 0]) or 1.0
+-                fallback[~ax, 1] = np.sign(rel_d[~ax, 1]) or 1.0
++                fallback[ax, 0] = np.where(rel_d[ax, 0] < 0, -1.0, 1.0)
++                fallback[~ax, 1] = np.where(rel_d[~ax, 1] < 0, -1.0, 1.0)
+                 normal[idx] = fallback
+ 
+             penetration = r_tip - dist
+-- 
+2.54.0 (Apple Git-157)
+

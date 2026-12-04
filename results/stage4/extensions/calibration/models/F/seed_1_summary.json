@@ -1,0 +1,36 @@
+{
+  "group": "group_F",
+  "seed": 1,
+  "use_history": false,
+  "use_randomization": false,
+  "num_envs": 2048,
+  "total_env_steps": 20029440,
+  "updates": 489,
+  "unroll_length": 20,
+  "batch_size": 1280,
+  "num_minibatches": 32,
+  "update_epochs": 4,
+  "learning_rate": 0.0003,
+  "gamma": 0.99,
+  "gae_lambda": 0.95,
+  "clip_epsilon": 0.2,
+  "entropy_coef": 0.002,
+  "device": "cuda",
+  "bc_warm_start": {},
+  "servo_response": [
+    1.7467453159269266,
+    0.8835503122715384
+  ],
+  "policy_params": 68610,
+  "checkpoint": "/mnt/afs/260010166/nero_rl/runs/servo-af-eXM5Wu/F/seed_1.npz",
+  "training_episodes": 198656,
+  "final_running_success_rate": 0.24859052835051546,
+  "deterministic_eval": {
+    "episodes": 100,
+    "success_rate": 0.56,
+    "mean_final_error_cm": 7.3123258599080145,
+    "median_final_error_cm": 3.475137986242771,
+    "mean_completion_time_sec": 3.2195000004768373
+  },
+  "wall_clock_sec": 182.18767127301544
+}

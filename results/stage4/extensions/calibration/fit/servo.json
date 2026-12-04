@@ -1,0 +1,78 @@
+{
+  "position_gain_per_s": 1.7467453159269266,
+  "velocity_retention": 0.8835503122715384,
+  "sim_dt": 0.005,
+  "fit_rows": 6400,
+  "validation": {
+    "push_fast": {
+      "original_numpy": {
+        "ee_rmse_mm": 62.367110336358714,
+        "cube_rmse_mm": 74.12507883899312
+      },
+      "calibrated_numpy": {
+        "ee_rmse_mm": 6.704682335965122,
+        "cube_rmse_mm": 7.217807490570683
+      }
+    },
+    "push_slow": {
+      "original_numpy": {
+        "ee_rmse_mm": 30.538676398607485,
+        "cube_rmse_mm": 40.55961417303045
+      },
+      "calibrated_numpy": {
+        "ee_rmse_mm": 2.7088459883450686,
+        "cube_rmse_mm": 2.7749883945836125
+      }
+    },
+    "push_stop": {
+      "original_numpy": {
+        "ee_rmse_mm": 52.819239703398544,
+        "cube_rmse_mm": 72.77412009062874
+      },
+      "calibrated_numpy": {
+        "ee_rmse_mm": 6.3156247244415455,
+        "cube_rmse_mm": 6.572881907555677
+      }
+    },
+    "random_pulses": {
+      "original_numpy": {
+        "ee_rmse_mm": 43.32262305224851,
+        "cube_rmse_mm": 0.0
+      },
+      "calibrated_numpy": {
+        "ee_rmse_mm": 2.498073057946788,
+        "cube_rmse_mm": 0.0
+      }
+    },
+    "reverse_diagonal": {
+      "original_numpy": {
+        "ee_rmse_mm": 25.022495338986673,
+        "cube_rmse_mm": 0.0
+      },
+      "calibrated_numpy": {
+        "ee_rmse_mm": 1.395806492064319,
+        "cube_rmse_mm": 0.0
+      }
+    },
+    "smooth_circle": {
+      "original_numpy": {
+        "ee_rmse_mm": 42.70699354053895,
+        "cube_rmse_mm": 0.0
+      },
+      "calibrated_numpy": {
+        "ee_rmse_mm": 2.4549383056927025,
+        "cube_rmse_mm": 0.0
+      }
+    },
+    "start_turn": {
+      "original_numpy": {
+        "ee_rmse_mm": 37.79956933346432,
+        "cube_rmse_mm": 0.0
+      },
+      "calibrated_numpy": {
+        "ee_rmse_mm": 2.169302978054694,
+        "cube_rmse_mm": 0.0
+      }
+    }
+  }
+}
