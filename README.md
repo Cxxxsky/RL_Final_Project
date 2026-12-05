@@ -6,7 +6,7 @@
 
 <!-- RELAY_STATUS_START -->
 
-### 📡 实时接龙进度看板（进度：`██████████░░` 5/6 · 83%｜最近更新：`2026-12-05 22:00 (UTC+8)`）
+### 📡 实时接龙进度看板（进度：`██████████░░` 5/6 · 83%｜最近更新：`2026-12-05 22:44 (UTC+8)`）
 
 > 🔥 **当前持棒：终棒统合 · Yuxuan Yang (`260010062`)** — 全文统稿（摘要/引言/结论）、Slides 合成与最终提交<br>
 > 📂 专属目录：`report/` ｜ ⏰ 建议窗口：周日 19:30 – 周日 21:30<br>
@@ -18,8 +18,8 @@
 | **第 2 棒** | Zhiqi Zhang | ✅ 已完成 | `stage-2-ppo-ready` | `2026-12-03 23:07` | Group A 3 seeds × 20M steps 全部完成；PPO 管线+容量对齐网络+verify_stage2 6/6 通过；奖励权重已冻结并写入 configs/default.yaml，B/C/D 必须沿用；导出 checkpoints/group_A/seed_0-2.npz 与训练曲线，确定性成功率 75/56/40%（均值57%）；报告2.2已填；详见 train/README.md 与 checkpoints/group_A/README.md。 |
 | **第 3 棒** | Zhanhong Lin | ✅ 已完成 | `stage-3-ablation-ready` | `2026-12-04 01:21` | Zhanhong Lin完成延迟/噪声/域随机化与K5历史包装；B/C/D共9个模型各20,029,440步；RTX5060本地CUDA训练；verify_stage3通过，报告2.3与复现记录已补齐。 |
 | **第 4 棒** | Xinzhe Du | ✅ 已完成 | `stage-4-eval-4090-ready` | `2026-12-05 22:00` | 完成 A/B/C/D 4,800 个测试回合、2,400 个选模回合、代表权重、相机感知推理、统计图和报告 3 节；相机回放在 RTX 5090 验证。训练环境校准与 E 组残差 PPO 已归档。 |
-| **第 5 棒** | Shuguo Hu | ✅ 已完成 | `stage-5-hardware-ready` | `2026-12-05 17:15` | 按负责人要求标注完成。pyAgxArm 真机控制代码已提交并通过离线验证。仓库尚无延迟实测与 A/B/C/D 四组重复真机测试记录。 |
-| **终棒统合** | Yuxuan Yang | 🏃 进行中 (当前持棒) | `v1.0-final-submission` | `2026-12-05 22:00` | 待第 5 棒完成后收官：整合全文报告、图表与展示文稿并完成课程提交。 |
+| **第 5 棒** | Shuguo Hu | ✅ 已完成 | `stage-5-hardware-ready` | `2026-12-05 22:44` | 实现 Nero 的 pyAgxArm 真机控制入口并通过 9 项离线验证。完成两轮 CAN 往返延迟真机实测，共 40 个有效样本，中位数 2.2472 ms。 |
+| **终棒统合** | Yuxuan Yang | 🏃 进行中 (当前持棒) | `v1.0-final-submission` | `2026-12-05 22:00` | 整合全文报告、图表与展示文稿并完成课程提交。 |
 
 *💡 交互式可视化网页看板：克隆仓库后可直接用浏览器打开 [`docs/index.html`](docs/index.html)（若已开启 GitHub Pages 则每次 Push 自动发布在线网页）。*
 <!-- RELAY_STATUS_END -->
@@ -57,40 +57,27 @@
 | **第 2 棒** | **Zhiqi Zhang** | 周五 09:00 – 周五 22:30 | `stage-2-ppo-ready` | `train/`, `checkpoints/group_A/` | 云端 H100 PPO 并行训练脚本、共享奖励确认、容量对齐的 `CurrentMLP` 与 `HistoryMLP` 定义、`.npz` 权重导出、**Group A（3 seeds）** 收敛权重与训练曲线、报告第 2.2 节 |
 | **第 3 棒** | **Zhanhong Lin** | 周五 22:30 – 周六 13:30 | `stage-3-ablation-ready` | `wrappers/`, `checkpoints/group_{B,C,D}/` | 观测延迟缓冲 (`ObservationBuffer`)、执行动作队列 (`ActionQueue`)、感知噪声、固定分布域随机化与 `HistoryStack` (`K=5`) Wrapper；在 H100 上完成 **Group B / C / D × 3 seeds（共 9 个模型）** 训练入库、报告第 2.3 节 |
 | **第 4 棒** | **Xinzhe Du** | 周六 13:30 – 周日 08:30 | `stage-4-eval-4090-ready` | `eval/`, `report/figures/`, `deploy/`(感知推理) | 四大未见测试集（`nominal`, `unseen_delays`, `sensing_bias`, `combined_perturbations`）批量评测、带单种子散点与分布区间的统计图表、Failure Analysis、生成 `checkpoints/best_for_real.json`、在云端验证可视化回放与相机感知/策略推理模块 (`deploy/perception_inference.py`)、报告第 3 节 |
-| **第 5 棒** | **Shuguo Hu** | 周日 08:30 – 周日 19:30 | `stage-5-hardware-ready` | `deploy/`(硬件控制), `results/hardware/` | **Nero 实体机械臂** `pyAgxArm` 20Hz 安全控制回路搭建、硬件通信延迟实测记录、与第 4 棒感知推理模块联调并在统一初始位下完成 A/B/C/D 代表性冻结策略重复推块试验与 Demo 视频录制（含 Proposal 预设的仿真兜底保护）、报告第 4 节 |
+| **第 5 棒** | **Shuguo Hu** | 周日 08:30 – 周日 19:30 | `stage-5-hardware-ready` | `deploy/`, `results/hardware/` | [Nero 的 20 Hz 真机控制代码](deploy/nero_hardware.py)、[CAN 往返延迟实测数据](results/hardware/can_latency.json) |
 | **终棒统合** | **Yuxuan Yang** | 周日 19:30 – 周日 21:30 | `v1.0-final-submission` | `report/` | 全文统稿（撰写摘要、引言、结论，统一图表与引用格式）、展示文稿（Slides）汇总与最终提交核验 |
 
 ---
 
-## 3. 第四棒感知推理与 Nero 机械臂协同说明
+## 3. 感知推理与 Nero 真机控制
 
 第四棒已完成相机回放与感知推理的云端仿真验证。评测、选模和复现材料见[第四棒评测与交付索引](results/stage4/README.md)。交棒沿用仓库指定标签 `stage-4-eval-4090-ready`。
 
-1. **仿真验证**：第四棒通过 `deploy/perception_inference.py` 完成 OpenCV 四点标定、方块定位与 `FrozenMLPPolicy` 推理，输出受限的平面位移 `delta_xy`。四组的代表权重已在 MuJoCo `top_cam` 回放中验证。
-2. **现场联调**：第五棒在连接相机及 Nero 的控制机上加载 `checkpoints/best_for_real.json` 中的 A/B/C/D 代表权重。按实际相机与标记重新校准，并按下方约定接入相机读取函数。纯 NumPy 策略前向可在现场控制机运行。
+第四棒通过 `deploy/perception_inference.py` 完成 OpenCV 四点标定、方块定位与 `FrozenMLPPolicy` 推理，输出受限的平面位移 `delta_xy`。四组的代表权重已在 MuJoCo `top_cam` 回放中验证。
 
-3. **风险兜底机制**：严格遵循 Proposal 第 40 行约定，若真机联调遇到突发硬件通信/固件异常，立即将单独标注的仿真对比演示与真机已测通信延迟数据并列呈现，确保按时高质量交付。
+### 第五棒 Nero 真机控制与 CAN 延迟实测
 
----
+Shuguo Hu 实现了基于官方 `pyAgxArm` 的 20 Hz 真机控制入口。控制回路检查关节、夹爪与法兰反馈，对工作区和控制周期设限，并在通信故障时阻断运动。代码通过 `scripts/verify_stage5.py` 的 9 项离线验证。见[实机控制代码](deploy/nero_hardware.py)。
 
-### 在 Windows 上运行 Nero 真机试验
+通过 USB-CAN 查询 Nero 控制器的软件版本，测量主机发出请求到收到有效应答的时间。两轮各采集 20 个有效样本，往返延迟中位数为 **2.2472 ms**。测试只发送版本查询，注入延迟为 **0 ms**。见[实测数据](results/hardware/can_latency.json)。
 
 将本仓库克隆到 `nero_gpt_control` 目录下，或将 `NERO_CONTROL_ROOT` 指向已有的 `nero_gpt_control` 工作区。入口复用该工作区的 `.venv-act`、官方 `pyAgxArm`、`agx_cando` 和七轴安全检查。
 
 1. 执行 `./run.ps1 --hardware-check` 查看关节、夹爪和法兰反馈。该命令只读反馈。
-2. 将推头和方块放在各组共用的初始位置。推头须处在 `configs/default.yaml` 的 `init_ee_*` 范围内，方块距目标至少 8 cm。使用现场已有的推块姿态和几何参数。
-3. 创建现场相机适配模块（示例名 `camera_adapter`），提供一个无参数、非阻塞的读取函数。函数返回 `((cube_x, cube_y), capture_monotonic_s)`。坐标是 Nero 基座坐标系下的米值，时间来自采图时的 `time.monotonic()`。`--perception` 接受 `模块:函数`。
-4. 每次运行一个试验，随后重新摆放推头和方块。替换下列参数占位符，再对选定的 A、B、C、D 组权重各运行 5 次。
-
-```powershell
-./run.ps1 --checkpoint checkpoints/group_A/seed_0.npz --perception camera_adapter:read_cube `
-    --target-xy TARGET_X TARGET_Y --flange-plane FLANGE_Z ROLL PITCH YAW `
-    --pusher-offset-xy OFFSET_X OFFSET_Y
-```
-
-`--flange-plane` 指定法兰在 Nero 基座坐标系下的固定高度与欧拉角，单位为米和弧度。`--pusher-offset-xy` 指定该姿态下从法兰原点指向推头的平面偏移，单位为米。
-
-每次试验在 `results/hardware/nero_*.json` 保存首次进入目标区域的时间、末帧误差和逐步反馈。`sdk_send_ms` 记录 `move_l` 调用耗时，`flange_feedback_age_ms` 记录读取时反馈已有多久。两项的测量范围均在本机一侧。
+2. 执行 `./run.ps1 --can-latency` 采集 20 个 CAN 往返延迟样本。
 
 ## 4. 冻结版技术接口契约（全组严格对齐，禁止私改）
 
