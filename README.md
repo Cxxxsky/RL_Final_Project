@@ -56,7 +56,7 @@
 | **第 1 棒** | **Yuxuan Yang** | 周四 22:00 – 周五 09:00 | `stage-1-env-ready` | `configs/`, `env/`, `report/`框架 | 仓库架构初始化、全局配置与冻结接口契约 (`interface_spec.py`)、MuJoCo/MJX 平面推块基础环境 (`nero_push_base_env.py` / `mjx_nero_push_env.py`)、`verify_stage1.py` 及报告第 2.1 节 |
 | **第 2 棒** | **Zhiqi Zhang** | 周五 09:00 – 周五 22:30 | `stage-2-ppo-ready` | `train/`, `checkpoints/group_A/` | 云端 H100 PPO 并行训练脚本、共享奖励确认、容量对齐的 `CurrentMLP` 与 `HistoryMLP` 定义、`.npz` 权重导出、**Group A（3 seeds）** 收敛权重与训练曲线、报告第 2.2 节 |
 | **第 3 棒** | **Zhanhong Lin** | 周五 22:30 – 周六 13:30 | `stage-3-ablation-ready` | `wrappers/`, `checkpoints/group_{B,C,D}/` | 观测延迟缓冲 (`ObservationBuffer`)、执行动作队列 (`ActionQueue`)、感知噪声、固定分布域随机化与 `HistoryStack` (`K=5`) Wrapper；在 H100 上完成 **Group B / C / D × 3 seeds（共 9 个模型）** 训练入库、报告第 2.3 节 |
-| **第 4 棒** | **Xinzhe Du** | 周六 13:30 – 周日 08:30 | `stage-4-eval-4090-ready` | `eval/`, `report/figures/`, `deploy/`(感知推理) | 四大未见测试集（`nominal`, `unseen_delays`, `sensing_bias`, `combined_perturbations`）批量评测、带单种子散点与分布区间的统计图表、Failure Analysis、生成 `checkpoints/best_for_real.json`、在 **RTX 5090（云端实测）** 上验证可视化回放与相机感知/策略推理模块 (`deploy/perception_inference.py`)、报告第 3 节 |
+| **第 4 棒** | **Xinzhe Du** | 周六 13:30 – 周日 08:30 | `stage-4-eval-4090-ready` | `eval/`, `report/figures/`, `deploy/`(感知推理) | 四大未见测试集（`nominal`, `unseen_delays`, `sensing_bias`, `combined_perturbations`）批量评测、带单种子散点与分布区间的统计图表、Failure Analysis、生成 `checkpoints/best_for_real.json`、在云端验证可视化回放与相机感知/策略推理模块 (`deploy/perception_inference.py`)、报告第 3 节 |
 | **第 5 棒** | **Shuguo Hu** | 周日 08:30 – 周日 19:30 | `stage-5-hardware-ready` | `deploy/`(硬件控制), `results/hardware/` | **Nero 实体机械臂** `pyAgxArm` 20Hz 安全控制回路搭建、硬件通信延迟实测记录、与第 4 棒感知推理模块联调并在统一初始位下完成 A/B/C/D 代表性冻结策略重复推块试验与 Demo 视频录制（含 Proposal 预设的仿真兜底保护）、报告第 4 节 |
 | **终棒统合** | **Yuxuan Yang** | 周日 19:30 – 周日 21:30 | `v1.0-final-submission` | `report/` | 全文统稿（撰写摘要、引言、结论，统一图表与引用格式）、展示文稿（Slides）汇总与最终提交核验 |
 
@@ -64,7 +64,7 @@
 
 ## 3. 第四棒感知推理与 Nero 机械臂协同说明
 
-第四棒相机回放与感知推理在云端 RTX 5090 通过仿真验证。评测、选模和复现材料见[第四棒评测与交付索引](results/stage4/README.md)。交棒沿用仓库指定标签 `stage-4-eval-4090-ready`。
+第四棒已完成相机回放与感知推理的云端仿真验证。评测、选模和复现材料见[第四棒评测与交付索引](results/stage4/README.md)。交棒沿用仓库指定标签 `stage-4-eval-4090-ready`。
 
 1. **仿真验证**：第四棒通过 `deploy/perception_inference.py` 完成 OpenCV 四点标定、方块定位与 `FrozenMLPPolicy` 推理，输出受限的平面位移 `delta_xy`。四组的代表权重已在 MuJoCo `top_cam` 回放中验证。
 2. **现场联调**：第五棒在连接相机及 Nero 的控制机上加载 `checkpoints/best_for_real.json` 中的 A/B/C/D 代表权重。按实际相机与标记重新校准，并按下方约定接入相机读取函数。纯 NumPy 策略前向可在现场控制机运行。

@@ -1,6 +1,6 @@
 # Camera calibration and frozen policy inference
 
-Stage 4 validated the supplied MuJoCo `top_cam` in an RTX 5090 ACP job. The default camera coordinates and HSV detector describe the white marker in the simulated scene. For a physical installation, use the physical calibration points and a detector appropriate to the marker on the robot's table. Validate the coordinate frame, marker plane and axis signs before applying motion on the controller.
+Stage 4 validated the supplied MuJoCo `top_cam` in a cloud ACP job. The default camera coordinates and HSV detector describe the white marker in the simulated scene. For a physical installation, use the physical calibration points and a detector appropriate to the marker on the robot's table. Validate the coordinate frame, marker plane and axis signs before applying motion on the controller.
 
 With a simulated RGB still at its native resolution, run the calibration tool and select the four desk-border intersections in top-left, top-right, bottom-right, bottom-left order. The built-in desk coordinates refer to the supplied scene. The generated JSON can be supplied to the replay tool.
 

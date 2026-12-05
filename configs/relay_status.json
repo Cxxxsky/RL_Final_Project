@@ -54,7 +54,7 @@
       "label": "第 4 棒",
       "owner": "Xinzhe Du",
       "student_id": "260010166",
-      "role": "四类扰动仿真评测、统计与 RTX 5090 感知推理验证",
+      "role": "四类扰动仿真评测、统计与感知推理验证",
       "window": "周六 13:30 – 周日 08:30",
       "git_tag": "stage-4-eval-4090-ready",
       "owned_dirs": "eval/, report/figures/, deploy/perception_inference.py",
@@ -62,7 +62,7 @@
       "report_section": "Section 3 (Simulation Evaluation & Failure Analysis)",
       "status": "completed",
       "updated_at": "2026-12-05 22:00",
-      "note": "完成 A/B/C/D 4,800 个测试回合、2,400 个选模回合、代表权重、相机感知推理、统计图和报告 3 节；相机回放在 RTX 5090 验证。训练环境校准与 E 组残差 PPO 已归档。"
+      "note": "完成 A/B/C/D 4,800 个测试回合、2,400 个选模回合、代表权重、相机感知推理、统计图和报告 3 节；已完成仿真相机回放验证。训练环境校准与 E 组残差 PPO 已归档。"
     },
     {
       "stage": 5,

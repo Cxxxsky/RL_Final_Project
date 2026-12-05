@@ -8,7 +8,7 @@
 | `final/best_for_real.json` | One selected policy per official A/B/C/D group, with the validation metrics and checkpoint hashes |
 | `replay_group_*/replay.csv` | Per-frame marker detections, location error and bounded displacement for each selected policy |
 | `gpu.csv`, `renderer.txt` | Visual replay job's hardware and OpenGL renderer |
-| `camera_run.log` | Original 5090 run and replay output, retained as camera validation evidence |
+| `camera_run.log` | Original cloud run and replay output, retained as camera validation evidence |
 
 Formal evaluation uses the final manifests in this directory. The original camera run evaluated an earlier contact protocol in which the table retained nominal friction, so its statistical output is superseded by the corrected-contact run. The camera replays were nominal and are traceable through job `pt-20o8l5wa`, with MP4 originals in the project's handoff archive.
 
