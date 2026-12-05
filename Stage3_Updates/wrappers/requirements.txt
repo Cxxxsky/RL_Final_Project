@@ -1,6 +1,0 @@
-# Minimal dependencies for the NumPy/PyTorch Stage 3 training path.
-# For CUDA, install the PyTorch build appropriate for the host GPU first.
-numpy>=1.24,<3
-PyYAML>=6.0
-torch>=2.0
-matplotlib>=3.7

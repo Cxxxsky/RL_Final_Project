@@ -1,7 +1,7 @@
 {
   "project_name": "Robust Reinforcement Learning for Nero Manipulation",
   "repo_url": "https://github.com/Cxxxsky/RL_Final_Project",
-  "last_updated": "2026-12-05 22:50 (UTC+8)",
+  "last_updated": "2026-12-05 22:52 (UTC+8)",
   "current_stage": 6,
   "stages": [
     {
@@ -90,9 +90,9 @@
       "owned_dirs": "report/",
       "verify_script": "scripts/verify_stage1.py",
       "report_section": "Abstract, Section 1 & Section 5 (Final Synthesis)",
-      "status": "in_progress",
-      "updated_at": "2026-12-05 22:00",
-      "note": "整合全文报告、图表与展示文稿并完成课程提交。"
+      "status": "completed",
+      "updated_at": "2026-12-05 22:52",
+      "note": "终稿报告完成（report/FINAL_REPORT.md & REPORT_DRAFT.md：含方法、伺服校准与Group E残差扩展、全部结果图表、真实Nero CAN延迟实测与兜底标注、局限性及五人贡献与代码链接），清理冗余目录与CI告警，全套收官。"
     }
   ]
 }

@@ -6,20 +6,18 @@
 
 <!-- RELAY_STATUS_START -->
 
-### 📡 实时接龙进度看板（进度：`██████████░░` 5/6 · 83%｜最近更新：`2026-12-05 22:50 (UTC+8)`）
+### 📡 实时接龙进度看板（进度：`████████████` 6/6 · 100%｜最近更新：`2026-12-05 22:52 (UTC+8)`）
 
-> 🔥 **当前持棒：终棒统合 · Yuxuan Yang (`260010062`)** — 全文统稿（摘要/引言/结论）、Slides 合成与最终提交<br>
-> 📂 专属目录：`report/` ｜ ⏰ 建议窗口：周日 19:30 – 周日 21:30<br>
-> 💻 **完成后一键交棒**：`python scripts/handoff.py --stage 6 --note "填写你的完成备注" --push`
+> 🎉 **全部五棒开发与终稿统合已圆满完成 (`v1.0-final-submission`)！**
 
 | 阶段 | 负责人 | 状态 | Git Tag | 更新时间 | 交棒备注 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **第 1 棒** | Yuxuan Yang | ✅ 已完成 | `stage-1-env-ready` | `2026-12-03 22:05` | 完成全局配置、8维/2维冻结接口、MuJoCo/MJX双后端推块环境与报告2.1节，verify_stage1全项通过。 |
 | **第 2 棒** | Zhiqi Zhang | ✅ 已完成 | `stage-2-ppo-ready` | `2026-12-03 23:07` | Group A 3 seeds × 20M steps 全部完成；PPO 管线+容量对齐网络+verify_stage2 6/6 通过；奖励权重已冻结并写入 configs/default.yaml，B/C/D 必须沿用；导出 checkpoints/group_A/seed_0-2.npz 与训练曲线，确定性成功率 75/56/40%（均值57%）；报告2.2已填；详见 train/README.md 与 checkpoints/group_A/README.md。 |
 | **第 3 棒** | Zhanhong Lin | ✅ 已完成 | `stage-3-ablation-ready` | `2026-12-04 01:21` | Zhanhong Lin完成延迟/噪声/域随机化与K5历史包装；B/C/D共9个模型各20,029,440步；RTX5060本地CUDA训练；verify_stage3通过，报告2.3与复现记录已补齐。 |
-| **第 4 棒** | Xinzhe Du | ✅ 已完成 | `stage-4-eval-4090-ready` | `2026-12-05 22:00` | 完成 A/B/C/D 4,800 个测试回合、2,400 个选模回合、代表权重、相机感知推理、统计图和报告 3 节；相机回放在 RTX 5090 验证。训练环境校准与 E 组残差 PPO 已归档。 |
+| **第 4 棒** | Xinzhe Du | ✅ 已完成 | `stage-4-eval-4090-ready` | `2026-12-05 22:00` | 完成 A/B/C/D 4,800 个测试回合、2,400 个选模回合、代表权重、相机感知推理、统计图和报告 3 节；已完成仿真相机回放验证。训练环境校准与 E 组残差 PPO 已归档。 |
 | **第 5 棒** | Shuguo Hu | ✅ 已完成 | `stage-5-hardware-ready` | `2026-12-05 22:50` | 实现 Nero 的 pyAgxArm 真机控制入口并通过 9 项离线验证。真机延时已上传。两轮 CAN 往返实测共 40 个有效样本，中位数 2.2472 ms。 |
-| **终棒统合** | Yuxuan Yang | 🏃 进行中 (当前持棒) | `v1.0-final-submission` | `2026-12-05 22:00` | 整合全文报告、图表与展示文稿并完成课程提交。 |
+| **终棒统合** | Yuxuan Yang | ✅ 已完成 | `v1.0-final-submission` | `2026-12-05 22:52` | 终稿报告完成（report/FINAL_REPORT.md & REPORT_DRAFT.md：含方法、伺服校准与Group E残差扩展、全部结果图表、真实Nero CAN延迟实测与兜底标注、局限性及五人贡献与代码链接），清理冗余目录与CI告警，全套收官。 |
 
 *💡 交互式可视化网页看板：克隆仓库后可直接用浏览器打开 [`docs/index.html`](docs/index.html)（若已开启 GitHub Pages 则每次 Push 自动发布在线网页）。*
 <!-- RELAY_STATUS_END -->
