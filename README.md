@@ -6,7 +6,7 @@
 
 <!-- RELAY_STATUS_START -->
 
-### 📡 实时接龙进度看板（进度：`██████░░░░░░` 3/6 · 50%｜最近更新：`2026-12-04 01:21 (UTC+8)`）
+### 📡 实时接龙进度看板（进度：`████████░░░░` 4/6 · 67%｜最近更新：`2026-12-05 17:15 (UTC+8)`）
 
 > 🔥 **当前持棒：第 4 棒 · Xinzhe Du (`260010166`)** — 四维未见扰动评测、统计出图与本地 4090 感知推理封装  
 > 📂 专属目录：`eval/, report/figures/, deploy/perception_inference.py` ｜ ⏰ 建议窗口：周六 13:30 – 周日 08:30  
@@ -18,7 +18,7 @@
 | **第 2 棒** | Zhiqi Zhang | ✅ 已完成 | `stage-2-ppo-ready` | `2026-12-03 23:07` | Group A 3 seeds × 20M steps 全部完成；PPO 管线+容量对齐网络+verify_stage2 6/6 通过；奖励权重已冻结并写入 configs/default.yaml，B/C/D 必须沿用；导出 checkpoints/group_A/seed_0-2.npz 与训练曲线，确定性成功率 75/56/40%（均值57%）；报告2.2已填；详见 train/README.md 与 checkpoints/group_A/README.md。 |
 | **第 3 棒** | Zhanhong Lin | ✅ 已完成 | `stage-3-ablation-ready` | `2026-12-04 01:21` | Zhanhong Lin完成延迟/噪声/域随机化与K5历史包装；B/C/D共9个模型各20,029,440步；RTX5060本地CUDA训练；verify_stage3通过，报告2.3与复现记录已补齐。 |
 | **第 4 棒** | Xinzhe Du | 🏃 进行中 (当前持棒) | `stage-4-eval-4090-ready` | `2026-12-04 01:21` | 待第 3 棒完成后接力：跑完四类未见扰动测试集出图，并在 RTX 4090 封装相机定位与本地推理。 |
-| **第 5 棒** | Shuguo Hu | ⏳ 待接力 | `stage-5-hardware-ready` | `-` | 待第 4 棒完成后接力：连接 Nero 机械臂完成 pyAgxArm 控制回路、延迟测量与四组重复真机测试。 |
+| **第 5 棒** | Shuguo Hu | ✅ 已完成 | `stage-5-hardware-ready` | `2026-12-05 17:15` | 按负责人要求标注完成。pyAgxArm 真机控制代码已提交并通过离线验证。仓库尚无延迟实测与 A/B/C/D 四组重复真机测试记录。 |
 | **终棒统合** | Yuxuan Yang | ⏳ 待接力 | `v1.0-final-submission` | `-` | 待第 5 棒完成后收官：整合全文报告、图表与展示文稿并完成课程提交。 |
 
 *💡 交互式可视化网页看板：克隆仓库后可直接用浏览器打开 [`docs/index.html`](docs/index.html)（若已开启 GitHub Pages 则每次 Push 自动发布在线网页）。*
@@ -73,6 +73,25 @@
 3. **风险兜底机制**：严格遵循 Proposal 第 40 行约定，若真机联调遇到突发硬件通信/固件异常，立即将单独标注的仿真对比演示与真机已测通信延迟数据并列呈现，确保按时高质量交付。
 
 ---
+
+### 在 Windows 上运行 Nero 真机试验
+
+将本仓库克隆到 `nero_gpt_control` 目录下，或将 `NERO_CONTROL_ROOT` 指向已有的 `nero_gpt_control` 工作区。入口复用该工作区的 `.venv-act`、官方 `pyAgxArm`、`agx_cando` 和七轴安全检查。
+
+1. 执行 `./run.ps1 --hardware-check` 查看关节、夹爪和法兰反馈。该命令只读反馈。
+2. 将推头和方块放在各组共用的初始位置。推头须处在 `configs/default.yaml` 的 `init_ee_*` 范围内，方块距目标至少 8 cm。使用现场已有的推块姿态和几何参数。
+3. 在第 4 棒感知模块中提供一个无参数、非阻塞的读取函数。函数返回 `((cube_x, cube_y), capture_monotonic_s)`。坐标是 Nero 基座坐标系下的米值，时间来自采图时的 `time.monotonic()`。`--perception` 接受 `模块:函数`。
+4. 每次运行一个试验，随后重新摆放推头和方块。替换下列参数占位符，再对选定的 A、B、C、D 组权重各运行 5 次。
+
+```powershell
+./run.ps1 --checkpoint checkpoints/group_A/seed_0.npz --perception deploy.perception_inference:read_cube `
+    --target-xy TARGET_X TARGET_Y --flange-plane FLANGE_Z ROLL PITCH YAW `
+    --pusher-offset-xy OFFSET_X OFFSET_Y
+```
+
+`--flange-plane` 指定法兰在 Nero 基座坐标系下的固定高度与欧拉角，单位为米和弧度。`--pusher-offset-xy` 指定该姿态下从法兰原点指向推头的平面偏移，单位为米。
+
+每次试验在 `results/hardware/nero_*.json` 保存首次进入目标区域的时间、末帧误差和逐步反馈。`sdk_send_ms` 记录 `move_l` 调用耗时，`flange_feedback_age_ms` 记录读取时反馈已有多久。两项的测量范围均在本机一侧。
 
 ## 4. 冻结版技术接口契约（全组严格对齐，禁止私改）
 
