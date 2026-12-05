@@ -72,6 +72,25 @@
 
 ---
 
+### 在 Windows 上运行 Nero 真机试验
+
+将本仓库克隆到 `nero_gpt_control` 目录下，或将 `NERO_CONTROL_ROOT` 指向已有的 `nero_gpt_control` 工作区。入口复用该工作区的 `.venv-act`、官方 `pyAgxArm`、`agx_cando` 和七轴安全检查。
+
+1. 执行 `./run.ps1 --hardware-check` 查看关节、夹爪和法兰反馈。该命令只读反馈。
+2. 将推头和方块放在各组共用的初始位置。推头须处在 `configs/default.yaml` 的 `init_ee_*` 范围内，方块距目标至少 8 cm。使用现场已有的推块姿态和几何参数。
+3. 在第 4 棒感知模块中提供一个无参数、非阻塞的读取函数。函数返回 `((cube_x, cube_y), capture_monotonic_s)`。坐标是 Nero 基座坐标系下的米值，时间来自采图时的 `time.monotonic()`。`--perception` 接受 `模块:函数`。
+4. 每次运行一个试验，随后重新摆放推头和方块。替换下列参数占位符，再对选定的 A、B、C、D 组权重各运行 5 次。
+
+```powershell
+./run.ps1 --checkpoint checkpoints/group_A/seed_0.npz --perception deploy.perception_inference:read_cube `
+    --target-xy TARGET_X TARGET_Y --flange-plane FLANGE_Z ROLL PITCH YAW `
+    --pusher-offset-xy OFFSET_X OFFSET_Y
+```
+
+`--flange-plane` 指定法兰在 Nero 基座坐标系下的固定高度与欧拉角，单位为米和弧度。`--pusher-offset-xy` 指定该姿态下从法兰原点指向推头的平面偏移，单位为米。
+
+每次试验在 `results/hardware/nero_*.json` 保存首次进入目标区域的时间、末帧误差和逐步反馈。`sdk_send_ms` 记录 `move_l` 调用耗时，`flange_feedback_age_ms` 记录读取时反馈已有多久。两项的测量范围均在本机一侧。
+
 ## 4. 冻结版技术接口契约（全组严格对齐，禁止私改）
 
 所有常量与工具函数已封装在 `env/interface_spec.py` 与 `configs/default.yaml` 中：
