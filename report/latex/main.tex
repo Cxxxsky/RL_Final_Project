@@ -1,0 +1,241 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{setspace}
+\usepackage{microtype}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{float}
+
+\graphicspath{{../figures/}{../../checkpoints/group_A/}{../../checkpoints/group_B/}{../../checkpoints/group_C/}{../../checkpoints/group_D/}}
+\onehalfspacing
+\setlist[itemize]{leftmargin=1.25em,itemsep=0.25em,topsep=0.35em}
+\captionsetup{font=small,labelfont=bf,skip=6pt}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small Reinforcement Learning Course Project}
+\rhead{\small Final Report}
+\cfoot{\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\titlespacing*{\section}{0pt}{1.15em}{0.45em}
+\titlespacing*{\subsection}{0pt}{0.9em}{0.3em}
+
+\title{\vspace{-1.2em}\textbf{Robust Reinforcement Learning for Nero Manipulation}\\[0.35em]
+\large Observation History and Delay Randomization\\ for Sim-to-Real Transfer}
+\author{%
+\begin{tabular}{@{}ccccc@{}}
+Yuxuan Yang & Shuguo Hu & Zhiqi Zhang & Xinzhe Du & Zhanhong Lin\\
+{\small 260010062} & {\small 260010019} & {\small 260010129} & {\small 260010166} & {\small 260010153}
+\end{tabular}\\[0.7em]
+\small Reinforcement Learning Course Project\\
+\small Repository: \url{https://github.com/Cxxxsky/RL_Final_Project}
+}
+\date{5 December 2026}
+
+\begin{document}
+\maketitle
+\thispagestyle{fancy}
+
+\begin{abstract}
+\noindent
+Policies trained in an idealized simulator often fail when a physical manipulator introduces sensor delay, actuator lag, and camera bias. This report studies whether a short observation--action history improves robustness to unseen delays when it is combined with training-time randomization, under a fixed interaction budget. We use fixed-height planar cube pushing on an AgileX Nero arm and compare four Proximal Policy Optimization (PPO) groups with matched actor capacity, a shared reward, and three training seeds. Across 4{,}800 held-out MuJoCo episodes, the combined history-and-randomization policy is the most successful under a 200\,ms unseen delay, while history alone is the most helpful under a constant sensing bias. Two follow-up studies explain the remaining gap: calibrating the training simulator's servo response reduces straight-push error from 64.91\,mm to 5.88\,mm, and a geometry-guided residual policy raises unseen-delay success from 7.0\% to 19.0\%. A camera inference pipeline and a safety-checked Nero controller are implemented, and a physical CAN measurement gives a 2.25\,ms median round trip. Closed-loop physical pushing trials are not yet available, so the pushing metrics below are labeled as simulation results.
+\end{abstract}
+
+\tableofcontents
+\vspace{0.6em}
+
+\section{Introduction}
+
+Random delay and sensing error turn an apparently Markovian manipulation task into a partially observed control problem. Domain randomization and memory-based policies are established separately, but their interaction is less clear when every method must use the same number of environment steps and a model of the same size. Our question is therefore narrow. Can a short history of observations and actions improve robustness to unseen sensor and actuator delays when training also randomizes delay and dynamics?
+
+The study uses planar cube pushing with the tool height and orientation held fixed. Four groups isolate the two factors:
+\begin{itemize}
+  \item Group A is a current-frame policy trained without randomization.
+  \item Group B uses the same current-frame policy, but randomizes delay, sensing noise, friction, and mass during training.
+  \item Group C stacks five recent frames and is trained without randomization.
+  \item Group D stacks five frames and uses the same randomization as Group B.
+\end{itemize}
+The contribution is the controlled comparison, together with two modifications that the evaluation made necessary. First, the contact friction and the training simulator's servo response were checked against MuJoCo and corrected. Second, Group E learns a bounded correction on top of a geometric pushing controller. This residual controller is a response to the low sample efficiency of direct PPO under delay, not a replacement for the original four-group comparison.
+
+\section{Task and method}
+
+\subsection{Environment and shared interface}
+
+The workspace is a \(0.40 \times 0.50\)\,m region of the table, \(x \in [0.25,0.65]\)\,m and \(y \in [-0.25,0.25]\)\,m in the robot base frame. The tool remains at \(z_0=0.025\)\,m with a fixed downward orientation, so the learned action is only a bounded planar displacement. Control runs at 20\,Hz. Each control step contains ten physics substeps of 5\,ms, and an episode lasts 100 steps (5\,s). Success means that the cube centre first enters a 4\,cm radius around the target.
+
+The eight-dimensional observation is
+\begin{equation}
+o_t=\big[p^{\mathrm{ee}}_t-p^{\mathrm{ws}},\;
+p^{\mathrm{cube}}_t-p^{\mathrm{ee}}_t,\;
+p^{\mathrm{target}}-p^{\mathrm{cube}}_t,\;
+a_{t-1}\big].
+\end{equation}
+Positions are in metres and the previous command \(a_{t-1}\) lies in \([-1,1]^2\). The action is scaled by at most 2\,cm per step and clipped to the workspace. The MuJoCo scene uses a 1.5\,cm spherical pusher and a 5\,cm, 80\,g cube, with nominal sliding friction 0.35. Primitive collision geometry keeps contact well defined and avoids mesh-collision overhead. Figure~\ref{fig:scene} shows the nominal scene.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{stage1_env_preview.png}
+\caption{Nominal MuJoCo pushing scene. The left view is isometric and the right view is the overhead camera. The turquoise disc is the target, the cube carries a white marker, and the pusher is constrained to a fixed height.}
+\label{fig:scene}
+\end{figure}
+
+All four groups optimize the same reward,
+\begin{equation}
+\begin{aligned}
+r_t={}&-w_{\mathrm{reach}}\|p^{\mathrm{cube}}_t-p^{\mathrm{ee}}_t\|_2
+-w_{\mathrm{push}}\|p^{\mathrm{target}}-p^{\mathrm{cube}}_t\|_2\\
+&+w_{\mathrm{prog}}(d_{t-1}-d_t)
+-w_{\mathrm{act}}\|a_t-a_{t-1}\|_2^2
++b_{\mathrm{succ}}\mathbb{I}[\mathrm{success}].
+\end{aligned}
+\end{equation}
+The final coefficients are \(w_{\mathrm{reach}}=4\), \(w_{\mathrm{push}}=3\), \(w_{\mathrm{prog}}=20\), \(w_{\mathrm{act}}=0.01\), and \(b_{\mathrm{succ}}=10\). The approach and progress weights were increased after the initial values rarely produced the staging motion of moving behind the cube within the fixed budget. Once frozen, these weights were inherited by every later group. Actors are exported as framework-agnostic \texttt{.npz} files and executed by a NumPy loader, so evaluation and the robot host do not need the training framework.
+
+\subsection{PPO and matched model capacity}
+
+Group A is trained with clipped PPO. The rollout collector is a batched NumPy copy of the Stage~1 environment. Paired trajectories differed by zero in the observation and by less than \(3\times10^{-8}\) in the reward over 30 steps. Each update uses 2{,}048 environments, 20 steps per environment, 32 minibatches, and 4 epochs. The optimizer is Adam with learning rate \(3\times10^{-4}\), discount 0.99, GAE \(\lambda=0.95\), clip threshold 0.2, value coefficient 0.5, entropy coefficient 0.002, and gradient-norm clipping at 0.5. The actor is a squashed Gaussian whose mean is initialized at \(\log\sigma=-0.7\).
+
+Every group receives 20{,}029{,}440 environment steps per seed, the whole-rollout rounding of a 20\,M-step budget, and three seeds. To keep history from being confounded with model size, the current-frame actor (\(8\rightarrow256\rightarrow256\rightarrow2\)) has 68{,}610 parameters and the five-frame actor (\(40\rightarrow242\rightarrow242\rightarrow2\)) has 69{,}214 parameters, a relative difference of 0.88\%. In the training simulator, Group A's three seeds succeed on 75\%, 56\%, and 40\% of deterministic evaluation episodes. We retain this spread rather than reporting only the 57\% mean.
+
+\subsection{History, delay, and randomization}
+
+Groups B and D sample, at every reset, an observation delay and an action delay uniformly from 0 to 3 steps (0--150\,ms), a friction multiplier from \([0.65,1.35]\), and a mass multiplier from \([0.70,1.30]\). Each delivered cube position also receives independent Gaussian noise with a standard deviation of 3\,mm per coordinate. The same error is added to the cube-relative-to-tool term and subtracted from the target-relative-to-cube term, so the observation remains geometrically consistent. Rewards and success use the true simulator state. The action queue starts with zeros, and the observation queue starts by repeating the first frame. Groups C and D concatenate the last five delivered frames, oldest first, and pad the first frame until the window is full. These wrappers do not change the PPO update, the reward, or the interaction budget. All nine B/C/D runs used the same batched simulator and PyTorch, on an RTX 5060, and each seed's configuration and checkpoint digest were recorded.
+
+\section{Evaluation protocol}
+
+The quantitative comparison uses MuJoCo rather than the NumPy training simulator. Twelve frozen policies are tested on the same 100 held-out layouts in each of four conditions, giving 4{,}800 episodes. A separate 50 layouts per model and condition (2{,}400 episodes) are used only to choose one representative seed per group. The representative maximizes mean validation success and breaks ties by lower final error and then by the smaller seed index. The selected checkpoints are A0, B2, C2, and D0.
+
+The four conditions are nominal execution, unseen four-step observation and action delays (200\,ms, outside the 0--3 training range), a constant sensing bias with additional noise, and those perturbations combined with a lower-friction surface. The same delay queues and the same random seed for sensing noise are used for every policy. The reported success rate counts the first time the cube centre enters the 4\,cm target. Final distance and time-to-first-success are reported separately, because a cube can enter the target and later leave it. Training curves are not treated as test results: they are measured on each group's own training distribution.
+
+\section{Results}
+
+\subsection{Four-group comparison}
+
+Table~\ref{tab:success} gives first-hit success. Under unseen delay, Group D reaches 12.0\%, compared with 9.0\% for randomization alone, 7.7\% for history alone, and 4.0\% for nominal PPO. Under sensing bias, history alone is strongest at 17.3\%, against 9.7\% for Group A. In the combined condition, Groups C and D reach 15.0\% and 15.3\%, against 4.3\% for Group A. The same interventions reduce nominal success: Group A remains best in the undisturbed condition at 21.0\%. Thus history and randomization help when the test disturbance matches their training signal, and they are not free improvements on the nominal task.
+
+\begin{table}[ht]
+\centering
+\caption{First-hit success on 300 held-out MuJoCo episodes per condition (three seeds \(\times\) 100 layouts).}
+\label{tab:success}
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+Group & Nominal & Unseen delay & Sensing bias & Combined & Overall\\
+\midrule
+A & 63 (21.0\%) & 12 (4.0\%) & 29 (9.7\%) & 13 (4.3\%) & 9.75\%\\
+B & 35 (11.7\%) & 27 (9.0\%) & 22 (7.3\%) & 28 (9.3\%) & 9.33\%\\
+C & 38 (12.7\%) & 23 (7.7\%) & 52 (17.3\%) & 45 (15.0\%) & 13.17\%\\
+D & 18 (6.0\%) & 36 (12.0\%) & 23 (7.7\%) & 46 (15.3\%) & 10.25\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:error} separates final distance from the speed of successful episodes. Group B reaches its successful outcomes fastest, but it also leaves the cube farther from the target on average. Group C has the highest overall success, yet its final error grows sharply once delay and friction change together. Figure~\ref{fig:comparison} shows why a mean alone is insufficient: individual seeds often span more than ten percentage points within one condition.
+
+\begin{table}[ht]
+\centering
+\caption{Mean final cube--target distance (cm) and mean time to first success among successful episodes (s).}
+\label{tab:error}
+\small
+\begin{tabular}{lcccc}
+\toprule
+Group & Nominal & Unseen delay & Sensing bias & Combined\\
+\midrule
+A & 9.51 / 2.65 & 13.27 / 3.12 & 11.79 / 2.56 & 13.20 / 2.74\\
+B & 13.66 / 2.07 & 12.92 / 1.98 & 14.93 / 1.76 & 14.74 / 1.85\\
+C & 11.26 / 2.28 & 16.45 / 2.76 & 11.85 / 2.15 & 18.03 / 2.90\\
+D & 12.54 / 2.32 & 11.73 / 2.88 & 13.36 / 3.15 & 13.19 / 2.75\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{comparison.png}
+\caption{Held-out MuJoCo results by training seed. Points are seeds and vertical lines span the observed minimum and maximum. Success, final error, and first-hit time answer different questions: an episode can count as a success and still finish outside the target.}
+\label{fig:comparison}
+\end{figure}
+
+Figure~\ref{fig:learning} plots cumulative success during training against environment steps. Group C improves fastest on its nominal training distribution, while Groups B and D improve more slowly under randomization. These curves should not be read as held-out robustness. They show only that all three seeds of every group received the full interaction budget and that learning did not collapse.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{learning_efficiency.png}
+\caption{Learning efficiency on each group's own training distribution. Thin lines are seeds; shading spans their minimum and maximum.}
+\label{fig:learning}
+\end{figure}
+
+\subsection{Failure analysis}
+
+The dominant failures are not a single contact mode. On one shared delayed layout, a Group A seed moves the cube by less than 0.5\,cm and leaves it about 15\,cm from the target. Under sensing bias, another run approaches to 10.34\,cm and then retreats to 22.27\,cm, while a different seed reaches 5.04\,cm and misses the 4\,cm threshold. Figure~\ref{fig:replay} makes the same distinction in images. On one nominal layout, A, B, and C first touch the target at 1.95\,s, 2.15\,s, and 1.65\,s, but C later leaves the region and D never enters it. First-hit success can therefore look better than the final frame.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{stage4_abcd_replay_keyframes.png}
+\caption{The four selected policies on the same nominal layout at 0.00\,s, 2.50\,s, and 4.95\,s. Entering the target does not mean remaining there.}
+\label{fig:replay}
+\end{figure}
+
+A protocol check changed one combined-condition detail. Scaling only the cube's friction left the generated cube--table contact at the nominal value 0.35. Scaling the table as well produced the intended contact friction of 0.21. The tables in this section use the corrected rerun. Nominal, delay-only, and bias-only success counts, as well as the four selected seeds, were unchanged by that correction.
+
+\subsection{Servo calibration and residual control}
+
+Transfer from the fast training simulator to MuJoCo exposed a second error source. Group A's nominal success fell from 57.0\% in the training simulator to 21.0\% in MuJoCo. Calibrating the training servo against measured MuJoCo motion, without changing PPO or the step budget, reduced straight-push cube-position error from 64.91\,mm to 5.88\,mm. On a fresh set of layouts, mean success over the four conditions rose from 13.67\% to 22.33\%. Unseen-delay success did not rise; it fell from 12.3\% to 7.3\%. A more faithful nominal simulator therefore improves average transfer, but it does not by itself solve a delay that was not experienced in training.
+
+Group E asks whether a geometric pushing prior can supply that missing behaviour. A fixed geometric controller proposes the base action, and a five-frame PPO policy adds a bounded correction. A matched direct PPO baseline uses the same calibrated simulator, reward, architecture, seeds, and 3{,}031{,}040 steps. On fresh layouts, direct PPO, geometry alone, and Group E score 3.00\%, 41.75\%, and 44.17\% overall. The important change is concentrated in the delayed conditions: Group E raises unseen-delay success from 7.0\% to 19.0\% and combined-condition success from 10.0\% to 23.7\%, with a gain in every residual seed. Sensing-bias success falls from 61\% to 47\%. Figure~\ref{fig:residual} summarizes the trade-off, and Figure~\ref{fig:residual-replay} shows one delayed episode in which the residual policy enters the target and the geometric controller does not.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.84\textwidth]{stage4_residual_comparison.png}
+\caption{Group E compared with matched direct PPO and the geometric controller. The residual policy is most helpful when delay is present, and it gives up part of the geometric controller's sensing-bias success.}
+\label{fig:residual}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{stage4_residual_replay_keyframes.png}
+\caption{One paired episode under four-step observation and action delay. Group E enters the 4\,cm target at 3.65\,s; the geometric controller does not enter it in this episode.}
+\label{fig:residual-replay}
+\end{figure}
+
+\section{Perception and hardware}
+
+The deployment path is split so that vision and robot communication can be tested without retraining. A four-point homography maps the overhead image to the table, and a marker centroid estimates the cube position. The same NumPy policy loader used in simulation consumes that position. Overhead-camera replays of A0, B2, C2, and D0 were checked in simulation, including the behaviour of holding the previous motion when the marker is missing.
+
+The physical runner commands Cartesian motion through the official Nero CAN interface at the same 20\,Hz contract. Before sending a command it checks CAN status, the age of each pose frame, camera age, tool height within 2\,mm, orientation within 2 degrees, and both the 2\,cm step limit and the workspace box. If a tick expires or communication fails, it stops without sending a new motion command. Nine offline tests cover history alignment, all four exported policies, invalid actions, stale images, expired ticks, stale frames, communication faults, and the logged safe stop.
+
+On the physical arm, with no motion commanded, 40 software-version round trips were recorded over a 1\,Mbit/s CAN bus. After the first query of each run, the round trip has median 2.25\,ms and stays within roughly 1--4\,ms. The first query instead takes 306.78\,ms in one run and 122.40\,ms in the other. Steady-state communication therefore fits easily inside a 50\,ms control period, while startup latency can occupy several control steps. That measurement supports studying delays of more than one step, but it is not a measurement of closed-loop pushing.
+
+No repeated physical A/B/C/D pushing trials or robot demonstration videos are in the repository. Following the project plan, every pushing success rate, distance, completion time, and trajectory figure above is a simulation result. MuJoCo is the held-out physics engine, and the camera replay checks the vision-to-action interface rather than the physical arm.
+
+\section{Limitations}
+
+Three limitations bound the claims. The original A--D policies were trained in the analytical simulator and only later evaluated in MuJoCo, so part of their absolute drop is a servo mismatch rather than a delay effect. The first-hit metric also has no reward for staying inside the target, and several successful episodes subsequently overshoot. Finally, three seeds are enough to expose the spread but not enough for a formal confidence interval; the seed ranges in Figure~\ref{fig:comparison} are often as large as the gap between groups. Physical closed-loop trials remain necessary before any claim can be made about pushing on the Nero arm itself.
+
+\section{Conclusion}
+
+Under a shared budget and matched model size, short history and training-time randomization are complementary rather than universally helpful. Their combination is the strongest of the four groups under a 200\,ms delay that was not sampled in training, while history alone gives the clearest gain under sensing bias. Both reduce nominal success. The follow-up experiments separate two further causes of the transfer gap: an uncalibrated training servo accounts for a large geometric error, and a geometric prior makes delayed pushing substantially more learnable than direct PPO. The hardware path is in place and its steady-state CAN delay is small, but the physical pushing comparison is still open.
+
+\section*{Author contributions}
+
+Yuxuan Yang defined the shared observation, action, reward, and checkpoint contract, built the nominal MuJoCo and analytical environments, and integrated this report. Zhiqi Zhang implemented the PPO trainer and capacity-matched networks, froze the reward, and trained Group A. Zhanhong Lin implemented the delay, noise, randomization, and history wrappers and trained Groups B, C, and D under the same budget. Xinzhe Du ran the held-out MuJoCo evaluation, corrected the combined-contact friction, selected the representative policies, produced the figures, and carried out the servo-calibration and residual-PPO studies. Shuguo Hu implemented the safety-checked Nero controller and collected the physical CAN round-trip measurements. Code, checkpoints, logs, and figure sources are at \url{https://github.com/Cxxxsky/RL_Final_Project}.
+
+\begin{thebibliography}{9}
+\bibitem{ramstedt2021} S.~Ramstedt, J.~Bouteiller, and C.~Pal, ``Reinforcement Learning with Random Delays,'' \emph{ICLR}, 2021.
+\bibitem{peng2018} X.~B.~Peng, M.~Andrychowicz, W.~Zaremba, and P.~Abbeel, ``Sim-to-Real Transfer of Robotic Control with Dynamics Randomization,'' \emph{ICRA}, 2018.
+\bibitem{meng2021} L.~Meng, R.~Gorbet, and D.~Kuli\'{c}, ``Memory-based Deep Reinforcement Learning for POMDPs,'' \emph{IROS}, 2021.
+\bibitem{zakka2025} K.~Zakka \emph{et al.}, ``MuJoCo Playground,'' arXiv:2502.08844, 2025.
+\bibitem{schulman2017} J.~Schulman, F.~Wolski, P.~Dhariwal, A.~Radford, and O.~Klimov, ``Proximal Policy Optimization Algorithms,'' arXiv:1707.06347, 2017.
+\bibitem{curtis2025} A.~Curtis \emph{et al.}, ``Flow-based Domain Randomization for Learning and Sequencing Robotic Skills,'' \emph{ICML}, 2025.
+\bibitem{agarwal2021} R.~Agarwal, M.~Schwarzer, P.~S.~Castro, A.~C.~Courville, and M.~G.~Bellemare, ``Deep Reinforcement Learning at the Edge of the Statistical Precipice,'' \emph{NeurIPS}, 2021.
+\end{thebibliography}
+
+\end{document}

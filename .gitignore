@@ -17,6 +17,9 @@ Thumbs.db
 .vscode/
 .idea/
 
+# LaTeX build files
+report/latex/out/
+
 # Large intermediate training logs / raw videos (keep .npz checkpoints & summary JSONs!)
 wandb/
 outputs/
