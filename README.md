@@ -6,20 +6,20 @@
 
 <!-- RELAY_STATUS_START -->
 
-### 📡 实时接龙进度看板（进度：`████████░░░░` 4/6 · 67%｜最近更新：`2026-12-05 17:15 (UTC+8)`）
+### 📡 实时接龙进度看板（进度：`██████████░░` 5/6 · 83%｜最近更新：`2026-12-05 22:00 (UTC+8)`）
 
-> 🔥 **当前持棒：第 4 棒 · Xinzhe Du (`260010166`)** — 四维未见扰动评测、统计出图与本地 4090 感知推理封装  
-> 📂 专属目录：`eval/, report/figures/, deploy/perception_inference.py` ｜ ⏰ 建议窗口：周六 13:30 – 周日 08:30  
-> 💻 **完成后一键交棒**：`python scripts/handoff.py --stage 4 --note "填写你的完成备注" --push`
+> 🔥 **当前持棒：终棒统合 · Yuxuan Yang (`260010062`)** — 全文统稿（摘要/引言/结论）、Slides 合成与最终提交<br>
+> 📂 专属目录：`report/` ｜ ⏰ 建议窗口：周日 19:30 – 周日 21:30<br>
+> 💻 **完成后一键交棒**：`python scripts/handoff.py --stage 6 --note "填写你的完成备注" --push`
 
 | 阶段 | 负责人 | 状态 | Git Tag | 更新时间 | 交棒备注 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **第 1 棒** | Yuxuan Yang | ✅ 已完成 | `stage-1-env-ready` | `2026-12-03 22:05` | 完成全局配置、8维/2维冻结接口、MuJoCo/MJX双后端推块环境与报告2.1节，verify_stage1全项通过。 |
 | **第 2 棒** | Zhiqi Zhang | ✅ 已完成 | `stage-2-ppo-ready` | `2026-12-03 23:07` | Group A 3 seeds × 20M steps 全部完成；PPO 管线+容量对齐网络+verify_stage2 6/6 通过；奖励权重已冻结并写入 configs/default.yaml，B/C/D 必须沿用；导出 checkpoints/group_A/seed_0-2.npz 与训练曲线，确定性成功率 75/56/40%（均值57%）；报告2.2已填；详见 train/README.md 与 checkpoints/group_A/README.md。 |
 | **第 3 棒** | Zhanhong Lin | ✅ 已完成 | `stage-3-ablation-ready` | `2026-12-04 01:21` | Zhanhong Lin完成延迟/噪声/域随机化与K5历史包装；B/C/D共9个模型各20,029,440步；RTX5060本地CUDA训练；verify_stage3通过，报告2.3与复现记录已补齐。 |
-| **第 4 棒** | Xinzhe Du | 🏃 进行中 (当前持棒) | `stage-4-eval-4090-ready` | `2026-12-04 01:21` | 待第 3 棒完成后接力：跑完四类未见扰动测试集出图，并在 RTX 4090 封装相机定位与本地推理。 |
+| **第 4 棒** | Xinzhe Du | ✅ 已完成 | `stage-4-eval-4090-ready` | `2026-12-05 22:00` | 完成 A/B/C/D 4,800 个测试回合、2,400 个选模回合、代表权重、相机感知推理、统计图和报告 3 节；相机回放在 RTX 5090 验证。训练环境校准与 E 组残差 PPO 已归档。 |
 | **第 5 棒** | Shuguo Hu | ✅ 已完成 | `stage-5-hardware-ready` | `2026-12-05 17:15` | 按负责人要求标注完成。pyAgxArm 真机控制代码已提交并通过离线验证。仓库尚无延迟实测与 A/B/C/D 四组重复真机测试记录。 |
-| **终棒统合** | Yuxuan Yang | ⏳ 待接力 | `v1.0-final-submission` | `-` | 待第 5 棒完成后收官：整合全文报告、图表与展示文稿并完成课程提交。 |
+| **终棒统合** | Yuxuan Yang | 🏃 进行中 (当前持棒) | `v1.0-final-submission` | `2026-12-05 22:00` | 待第 5 棒完成后收官：整合全文报告、图表与展示文稿并完成课程提交。 |
 
 *💡 交互式可视化网页看板：克隆仓库后可直接用浏览器打开 [`docs/index.html`](docs/index.html)（若已开启 GitHub Pages 则每次 Push 自动发布在线网页）。*
 <!-- RELAY_STATUS_END -->
@@ -56,20 +56,19 @@
 | **第 1 棒** | **Yuxuan Yang** | 周四 22:00 – 周五 09:00 | `stage-1-env-ready` | `configs/`, `env/`, `report/`框架 | 仓库架构初始化、全局配置与冻结接口契约 (`interface_spec.py`)、MuJoCo/MJX 平面推块基础环境 (`nero_push_base_env.py` / `mjx_nero_push_env.py`)、`verify_stage1.py` 及报告第 2.1 节 |
 | **第 2 棒** | **Zhiqi Zhang** | 周五 09:00 – 周五 22:30 | `stage-2-ppo-ready` | `train/`, `checkpoints/group_A/` | 云端 H100 PPO 并行训练脚本、共享奖励确认、容量对齐的 `CurrentMLP` 与 `HistoryMLP` 定义、`.npz` 权重导出、**Group A（3 seeds）** 收敛权重与训练曲线、报告第 2.2 节 |
 | **第 3 棒** | **Zhanhong Lin** | 周五 22:30 – 周六 13:30 | `stage-3-ablation-ready` | `wrappers/`, `checkpoints/group_{B,C,D}/` | 观测延迟缓冲 (`ObservationBuffer`)、执行动作队列 (`ActionQueue`)、感知噪声、固定分布域随机化与 `HistoryStack` (`K=5`) Wrapper；在 H100 上完成 **Group B / C / D × 3 seeds（共 9 个模型）** 训练入库、报告第 2.3 节 |
-| **第 4 棒** | **Xinzhe Du** | 周六 13:30 – 周日 08:30 | `stage-4-eval-4090-ready` | `eval/`, `report/figures/`, `deploy/`(感知推理) | 四大未见测试集（`nominal`, `unseen_delays`, `sensing_bias`, `combined_perturbations`）批量评测、带单种子散点与分布区间的统计图表、Failure Analysis、生成 `checkpoints/best_for_real.json`、在 **RTX 4090** 上完成本地可视化与相机感知/策略推理模块 (`deploy/perception_inference.py`)、报告第 3 节 |
+| **第 4 棒** | **Xinzhe Du** | 周六 13:30 – 周日 08:30 | `stage-4-eval-4090-ready` | `eval/`, `report/figures/`, `deploy/`(感知推理) | 四大未见测试集（`nominal`, `unseen_delays`, `sensing_bias`, `combined_perturbations`）批量评测、带单种子散点与分布区间的统计图表、Failure Analysis、生成 `checkpoints/best_for_real.json`、在 **RTX 5090（云端实测）** 上验证可视化回放与相机感知/策略推理模块 (`deploy/perception_inference.py`)、报告第 3 节 |
 | **第 5 棒** | **Shuguo Hu** | 周日 08:30 – 周日 19:30 | `stage-5-hardware-ready` | `deploy/`(硬件控制), `results/hardware/` | **Nero 实体机械臂** `pyAgxArm` 20Hz 安全控制回路搭建、硬件通信延迟实测记录、与第 4 棒感知推理模块联调并在统一初始位下完成 A/B/C/D 代表性冻结策略重复推块试验与 Demo 视频录制（含 Proposal 预设的仿真兜底保护）、报告第 4 节 |
 | **终棒统合** | **Yuxuan Yang** | 周日 19:30 – 周日 21:30 | `v1.0-final-submission` | `report/` | 全文统稿（撰写摘要、引言、结论，统一图表与引用格式）、展示文稿（Slides）汇总与最终提交核验 |
 
 ---
 
-## 3. 本地 RTX 4090（Xinzhe Du）与 Nero 机械臂（Shuguo Hu）协同说明
+## 3. 第四棒感知推理与 Nero 机械臂协同说明
 
-> 第四棒相机回放与感知推理实际在云端 RTX 5090 验证。评测、选模和复现材料见[第四棒评测与交付索引](results/stage4/README.md)。
+第四棒相机回放与感知推理在云端 RTX 5090 通过仿真验证。评测、选模和复现材料见[第四棒评测与交付索引](results/stage4/README.md)。交棒沿用仓库指定标签 `stage-4-eval-4090-ready`。
 
-针对本地 **RTX 4090 主机（Xinzhe Du 处）** 与 **Nero 机械臂硬件（Shuguo Hu 处）** 的物理分布，第 4 棒与第 5 棒采用标准解耦接口 `deploy/perception_inference.py`（输入相机图像/方块坐标，调用 `FrozenMLPPolicy` 输出受限平面位移 `delta_xy`），支持以下两种无缝衔接方式：
+1. **仿真验证**：第四棒通过 `deploy/perception_inference.py` 完成 OpenCV 四点标定、方块定位与 `FrozenMLPPolicy` 推理，输出受限的平面位移 `delta_xy`。四组的代表权重已在 MuJoCo `top_cam` 回放中验证。
+2. **现场联调**：第五棒在连接相机及 Nero 的控制机上加载 `checkpoints/best_for_real.json` 中的 A/B/C/D 代表权重。按实际相机与标记重新校准，并按下方约定接入相机读取函数。纯 NumPy 策略前向可在现场控制机运行。
 
-1. **同场联调模式（优先推荐）**：周日早第 4 棒交棒后，在机械臂所在场地将相机与 Nero 控制器接入 4090 主机（或局域网低延迟直连），直接运行完整的“4090 相机定位 + 策略推理 + `pyAgxArm` 平面步进”闭环完成每组 5 次重复测试与视频录制。
-2. **轻量跨机协同模式（免搬运备选）**：由于第 2/3 棒统一采用 `env.interface_spec.save_policy_npz` 导出纯 NumPy 权重（单次前向推理耗时 `< 0.2 ms`，零深度学习框架依赖），Xinzhe Du 在第 4 棒用 RTX 4090 完成高保真可视化渲染回放与 OpenCV/AprilTag 定位标定代码验证并推上 GitHub；Shuguo Hu 在第 5 棒 `git pull` 后，直接在连接机械臂与相机的控制机上零配置运行同一套轻量感知+推理闭环驱动 `pyAgxArm`。
 3. **风险兜底机制**：严格遵循 Proposal 第 40 行约定，若真机联调遇到突发硬件通信/固件异常，立即将单独标注的仿真对比演示与真机已测通信延迟数据并列呈现，确保按时高质量交付。
 
 ---
@@ -80,11 +79,11 @@
 
 1. 执行 `./run.ps1 --hardware-check` 查看关节、夹爪和法兰反馈。该命令只读反馈。
 2. 将推头和方块放在各组共用的初始位置。推头须处在 `configs/default.yaml` 的 `init_ee_*` 范围内，方块距目标至少 8 cm。使用现场已有的推块姿态和几何参数。
-3. 在第 4 棒感知模块中提供一个无参数、非阻塞的读取函数。函数返回 `((cube_x, cube_y), capture_monotonic_s)`。坐标是 Nero 基座坐标系下的米值，时间来自采图时的 `time.monotonic()`。`--perception` 接受 `模块:函数`。
+3. 创建现场相机适配模块（示例名 `camera_adapter`），提供一个无参数、非阻塞的读取函数。函数返回 `((cube_x, cube_y), capture_monotonic_s)`。坐标是 Nero 基座坐标系下的米值，时间来自采图时的 `time.monotonic()`。`--perception` 接受 `模块:函数`。
 4. 每次运行一个试验，随后重新摆放推头和方块。替换下列参数占位符，再对选定的 A、B、C、D 组权重各运行 5 次。
 
 ```powershell
-./run.ps1 --checkpoint checkpoints/group_A/seed_0.npz --perception deploy.perception_inference:read_cube `
+./run.ps1 --checkpoint checkpoints/group_A/seed_0.npz --perception camera_adapter:read_cube `
     --target-xy TARGET_X TARGET_Y --flange-plane FLANGE_Z ROLL PITCH YAW `
     --pusher-offset-xy OFFSET_X OFFSET_Y
 ```
