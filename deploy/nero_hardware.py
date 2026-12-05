@@ -8,7 +8,9 @@ from datetime import datetime, timezone
 from importlib import import_module
 import json
 from pathlib import Path
+from statistics import median
 import sys
+from threading import Lock
 import time
 
 import numpy as np
@@ -46,6 +48,90 @@ def require_frames(arm, names, max_age):
     for name, frame in zip(names, frames):
         if frame is None or not -0.02 <= now - frame.timestamp <= max_age:
             raise RuntimeError(f"Missing or stale Nero feedback: {name}")
+
+
+def measure_can_latency(robot, count):
+    query_id = 0x4AF
+    query = bytes.fromhex("0100000000000000")
+    spacing_s = 1.05
+    observer = robot._observer
+    original_send, original_recv = observer.original_send, observer.original_recv
+    lock = Lock()
+    sent_times = []
+    replies = []
+    samples = []
+    version = None
+
+    def is_version_frame(frame):
+        return (frame.arbitration_id == query_id and not frame.is_error_frame
+                and not frame.is_extended_id and not frame.is_remote_frame and not frame.is_fd)
+
+    def send(msg, *args, **kwargs):
+        if not is_version_frame(msg) or bytes(msg.data) not in (query[:1], query):
+            raise RuntimeError("CAN latency measurement only allows the version query")
+        with lock:
+            sent_times.append(time.perf_counter_ns())
+        return original_send(msg, *args, **kwargs)
+
+    def recv(*args, **kwargs):
+        frame = original_recv(*args, **kwargs)
+        received_at = time.perf_counter_ns()
+        if frame is not None and frame.is_rx and is_version_frame(frame):
+            payload = bytes(frame.data)
+            if len(payload) == len(query) and payload != query:
+                with lock:
+                    replies.append((received_at, f"{payload[6]}.{payload[7]:02d}"))
+        return frame
+
+    observer.original_send, observer.original_recv = send, recv
+    try:
+        before = observer.snapshot()
+        for index in range(count):
+            require_can(robot)
+            require_frames(robot.arm, JOINT_FRAMES, 0.7)
+            state = robot.status()
+            gripper = state["gripper"]
+            if (state["feedback"]["error"] or state["feedback"]["status"] not in (0, 2, 6)
+                    or (gripper is not None and gripper["error"])):
+                raise RuntimeError("Nero reported a fault before the CAN query")
+
+            with lock:
+                sent_times.clear()
+                replies.clear()
+            started_at = time.perf_counter_ns()
+            info = robot.arm.get_firmware(timeout=1.0, min_interval=1.0)
+            finished_at = time.perf_counter_ns()
+            with lock:
+                if len(sent_times) != 1 or len(replies) != 1:
+                    raise RuntimeError("Expected one CAN version request and one reply")
+                sent_at = sent_times[0]
+                received_at, reply_version = replies[0]
+            if (not info or info.get("software_version") != reply_version
+                    or (version is not None and version != reply_version)
+                    or not started_at <= sent_at <= received_at <= finished_at):
+                raise RuntimeError("CAN version reply did not match the request")
+
+            version = reply_version
+            samples.append({"host_round_trip_ms": round((received_at - sent_at) / 1e6, 4),
+                            "sdk_call_ms": round((finished_at - started_at) / 1e6, 4)})
+            if index + 1 < count:
+                time.sleep(max(0, spacing_s - (time.perf_counter_ns() - sent_at) / 1e9))
+
+        require_can(robot)
+        after = observer.snapshot()
+        if (after["comm_error"] or after["tx_errors"] != before["tx_errors"]
+                or after["error_frames"] != before["error_frames"]
+                or after["tx_attempts"] - before["tx_attempts"] != count
+                or after["tx_returned"] - before["tx_returned"] != count):
+            raise RuntimeError("CAN bus counters did not confirm a clean measurement")
+    finally:
+        observer.original_send, observer.original_recv = original_send, original_recv
+
+    return {"test": "software_version_query_round_trip", "software_version": version,
+            "min_query_spacing_s": spacing_s, "injected_latency_ms": 0, "motion_sent": False,
+            "sample_count": count,
+            "host_round_trip_median_ms": round(median(row["host_round_trip_ms"] for row in samples), 4),
+            "samples": samples}
 
 
 def read_robot(robot, *, enabled):
@@ -176,17 +262,22 @@ def run_trial(robot, policy, read_cube, target_xy, flange_plane, pusher_offset, 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--nero-root", type=Path, default=PROJECT_ROOT.parent)
-    parser.add_argument("--hardware-check", action="store_true", help="Read feedback without commanding motion")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--hardware-check", action="store_true", help="Read feedback without commanding motion")
+    mode.add_argument("--can-latency", nargs="?", const=20, type=int, metavar="COUNT",
+                      help="Measure CAN version-query round-trip latency (default 20 samples)")
     parser.add_argument("--checkpoint", type=Path)
     parser.add_argument("--perception", help="module:callable providing (cube_xy_m, capture_monotonic_s)")
     parser.add_argument("--target-xy", type=float, nargs=2, metavar=("X", "Y"))
     parser.add_argument("--flange-plane", type=float, nargs=4, metavar=("Z", "ROLL", "PITCH", "YAW"))
     parser.add_argument("--pusher-offset-xy", type=float, nargs=2, metavar=("X", "Y"))
     args = parser.parse_args(argv)
+    if args.can_latency is not None and args.can_latency < 1:
+        parser.error("--can-latency requires a positive sample count")
 
-    spec = load_env_spec()
     report = None
-    if not args.hardware_check:
+    if not args.hardware_check and args.can_latency is None:
+        spec = load_env_spec()
         if any(value is None for value in (args.checkpoint, args.perception, args.target_xy,
                                           args.flange_plane, args.pusher_offset_xy)):
             parser.error("A trial requires --checkpoint, --perception, --target-xy, --flange-plane and --pusher-offset-xy")
@@ -229,6 +320,9 @@ def main(argv=None):
     control_started = False
     try:
         robot.connect()
+        if args.can_latency is not None:
+            print(json.dumps(measure_can_latency(robot, args.can_latency)))
+            return
         state, pose, _ = read_robot(robot, enabled=False)
         if args.hardware_check:
             print(json.dumps({"flange_pose_m_rad": pose.tolist(), **state}, ensure_ascii=False))
