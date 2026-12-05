@@ -84,6 +84,10 @@ The full four-condition robustness comparison and statistical interpretation are
 
 ### 3.1 Held-out evaluation and policy selection
 
+![Training, held-out evaluation and camera validation in the Nero simulation system](figures/stage4_simulation_system.png)
+
+*Figure 2. Simulation system and observation paths.* Policies train in vectorized NumPy and are exported as frozen weights. The quantitative evaluation builds observations from MuJoCo state and applies the condition's observation delay, sensing error and action delay. In the camera validation, OpenCV maps the cube marker from the MuJoCo overhead view to table coordinates. Both paths use the same end-effector and target coordinate convention, previous command and bounded planar action interface. [System figure source](../eval/qualitative/README.md)
+
 We evaluated 12 frozen policies (Groups A–D, three training seeds each) on 100 identical held-out layouts per condition (50000–50099). The metric is first entry of the cube centre within 4 cm of the target over 100 control steps (5 s). We simulated sensor and command delays with the shared Stage 3 queues and used the same seeded sensing errors across policies. The independent selection split used 50 additional layouts per model and condition (70000–70049). Each group's representative maximized mean validation success over the four conditions, breaking ties by lower final error and then lower seed. The selected seeds were A0, B2, C2 and D0.
 
 | Group | Nominal | Unseen delays | Sensing bias | Combined | All conditions |
@@ -104,13 +108,17 @@ Each entry below is mean final cube–target distance (cm) / mean time to first 
 
 ![Success, final error and first-hit time across training seeds](figures/comparison.png)
 
-Figure 2 shows each training seed as a point and the observed min–max range as a line. B versus A increased success by 5.0 percentage points under unseen delays, with lower nominal success. C versus A increased success by 7.7 percentage points under sensing bias and 10.7 points under the combined condition, with lower nominal success. D reached 12.0% under unseen delays, compared with 9.0% for B and 7.7% for C. D and C achieved 15.3% and 15.0% in the combined condition. Three training seeds support descriptive comparisons here.
+Figure 3 shows each training seed as a point and the observed min–max range as a line. B versus A increased success by 5.0 percentage points under unseen delays, with lower nominal success. C versus A increased success by 7.7 percentage points under sensing bias and 10.7 points under the combined condition, with lower nominal success. D reached 12.0% under unseen delays, compared with 9.0% for B and 7.7% for C. D and C achieved 15.3% and 15.0% in the combined condition. Three training seeds support descriptive comparisons here.
 
 ![Cumulative training success versus environment interactions](figures/learning_efficiency.png)
 
-Figure 3 shows cumulative training success against actual environment steps. Thin lines correspond to training seeds. The mean and min–max shading summarize the same three seeds per group. Training curves reflect each group's own training distribution. Final test performance uses independent MuJoCo start states and fixed perturbations.
+Figure 4 shows cumulative training success against actual environment steps. Thin lines correspond to training seeds. The mean and min–max shading summarize the same three seeds per group. Training curves reflect each group's own training distribution. Final test performance uses independent MuJoCo start states and fixed perturbations.
 
 ### 3.2 Failure trajectories and protocol verification
+
+![Four representative policies in the same nominal camera replay](figures/stage4_abcd_replay_keyframes.png)
+
+*Figure 5. A/B/C/D camera replay for nominal layout 50008.* The selected policies A0, B2, C2 and D0 are shown at 0.00, 2.50 and 4.95 s. The turquoise disc marks the target, the white square marks the cube, and the grey circle is the pusher. A, B and C first reached the target within 1.95, 2.15 and 1.65 s, respectively. C subsequently left the target region, while D never reached it in this rollout. The case illustrates the difference between first-hit success and endpoint error. [Uncropped frames and per-frame traces](../eval/qualitative/README.md)
 
 For the shared layout 50000, A seed 2 moved the cube by less than 0.5 cm under unseen delays, leaving it approximately 15 cm from the target. Under sensing bias, B seed 0 approached to 10.34 cm and subsequently ended at 22.27 cm, whereas A seed 0 approached to 5.04 cm and narrowly missed the 4 cm success threshold. These cases illustrate insufficient displacement, progress followed by retreat, and a near miss. Cube trajectories support those observations. Establishing the detailed contact mechanism would require additional robot and contact traces. Full examples are in [the failure archive](../results/stage4/final/test/example_failures.json).
 
@@ -121,6 +129,10 @@ We checked the friction of MuJoCo's generated cube–table contacts. Scaling the
 We calibrated the training simulator's end-effector response against independent MuJoCo motions while retaining the PPO configuration and using the same three training seeds and 20,029,440 steps per seed. With that change, the mean held-out success rate across the four conditions rose from 13.67% to 22.33% on layouts 92000–92099. Unseen-delay success fell from 12.3% to 7.3%. Independent straight-push trajectories reduced the cube-position RMSE from 64.91 mm to 5.88 mm. [Calibration data](../results/stage4/extensions/calibration/)
 
 Group E (geometry-guided residual PPO) uses the existing geometric controller to supply a base action and a five-frame PPO policy to supply a bounded correction. We matched the direct-action PPO to E on training environment, perturbations, reward, architecture, seeds and 3,031,040 interactions per seed. On fresh layouts 94000–94099, direct-action PPO, geometry alone and E scored 3.00%, 41.75% and 44.17% overall. E improved unseen-delay success from 7.0% to 19.0% and the combined condition from 10.0% to 23.7%, with improvement in each of the three residual seeds for both conditions. Sensing-bias success fell from 61% to 47%. [Follow-up code and protocols](../eval/extensions/README.md) · [Group E evaluation data](../results/stage4/extensions/residual/)
+
+![The geometric controller and Group E under the same held-out delays](figures/stage4_residual_replay_keyframes.png)
+
+*Figure 6. Paired qualitative example for Group E.* On layout 94007, both controllers face four-step observation and execution delays. The E policy from training seed 2 first moves the cube inside the 4 cm target radius at 3.65 s and later leaves it. The geometric controller does not reach the target radius in this episode. Frames were recreated from recorded executed commands and checked against the archived cube positions. This selected example illustrates controller behaviour; the full held-out evaluation supports the success-rate comparison. [Original frames and executed actions](../eval/qualitative/README.md)
 
 ---
 

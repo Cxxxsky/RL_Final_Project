@@ -7,6 +7,7 @@
 | `final/learning_efficiency.csv` | Cumulative training success by group, seed and actual interaction count |
 | `final/best_for_real.json` | One selected policy per official A/B/C/D group, with the validation metrics and checkpoint hashes |
 | `replay_group_*/replay.csv` | Per-frame marker detections, location error and bounded displacement for each selected policy |
+| [`qualitative/`](qualitative/) | Uncropped source frames for the A/B/C/D replay and the paired Group E example. See [the system and replay figure index](../../eval/qualitative/README.md). |
 | `gpu.csv`, `renderer.txt` | Visual replay job's hardware and OpenGL renderer |
 | `camera_run.log` | Original cloud run and replay output, retained as camera validation evidence |
 
