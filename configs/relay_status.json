@@ -1,7 +1,7 @@
 {
   "project_name": "Robust Reinforcement Learning for Nero Manipulation",
   "repo_url": "https://github.com/Cxxxsky/RL_Final_Project",
-  "last_updated": "2026-12-05 22:44 (UTC+8)",
+  "last_updated": "2026-12-05 22:50 (UTC+8)",
   "current_stage": 6,
   "stages": [
     {
@@ -76,8 +76,8 @@
       "verify_script": "scripts/verify_stage5.py",
       "report_section": "Section 4 (Hardware Deployment)",
       "status": "completed",
-      "updated_at": "2026-12-05 22:44",
-      "note": "实现 Nero 的 pyAgxArm 真机控制入口并通过 9 项离线验证。完成两轮 CAN 往返延迟真机实测，共 40 个有效样本，中位数 2.2472 ms。"
+      "updated_at": "2026-12-05 22:50",
+      "note": "实现 Nero 的 pyAgxArm 真机控制入口并通过 9 项离线验证。真机延时已上传。两轮 CAN 往返实测共 40 个有效样本，中位数 2.2472 ms。"
     },
     {
       "stage": 6,
